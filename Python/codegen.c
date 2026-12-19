@@ -5807,7 +5807,34 @@ codegen_annassign(compiler *c, stmt_ty s)
     /* We perform the actual assignment first. */
     if (s->v.AnnAssign.value) {
         VISIT(c, expr, s->v.AnnAssign.value);
-        VISIT(c, expr, targ);
+        if (s->v.AnnAssign.simple &&
+            SCOPE_TYPE(c) == COMPILE_SCOPE_FUNCTION) {
+            expr_ty value = s->v.AnnAssign.value;
+            expr_ty ann = s->v.AnnAssign.annotation;
+            if (value->kind != Yield_kind && value->kind != YieldFrom_kind &&
+                ann && ann->kind == Name_kind &&
+                _PyUnicode_EqualToASCIIString(ann->v.Name.id, "int") == 1) {
+                /* Emit runtime type check for int-annotated locals:
+                   x: int = "hi" raises TypeError, x: int = 4 is unchanged.
+                   Stack: [..., value] */
+                ADDOP_I(c, loc, COPY, 1);              // [..., value, value]
+                ADDOP_NAME(c, loc, LOAD_GLOBAL, &_Py_ID(int), names);  // [..., value, value, int]
+                ADDOP_I(c, loc, CALL_INTRINSIC_2,
+                        INTRINSIC_MATCH_CLASS_ISINSTANCE);  // [..., value, result]
+                NEW_JUMP_TARGET_LABEL(c, do_store);
+                ADDOP_JUMP(c, loc, POP_JUMP_IF_TRUE, do_store);  // [..., value]
+                ADDOP_I(c, loc, LOAD_COMMON_CONSTANT, CONSTANT_TYPEERROR);  // [..., value, TypeError]
+                ADDOP_I(c, loc, RAISE_VARARGS, 1);  // raises TypeError
+                USE_LABEL(c, do_store);
+                VISIT(c, expr, targ);  // [...]
+            }
+            else {
+                VISIT(c, expr, targ);
+            }
+        }
+        else {
+            VISIT(c, expr, targ);
+        }
     }
     switch (targ->kind) {
     case Name_kind:

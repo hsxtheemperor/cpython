@@ -884,6 +884,7 @@ pycore_init_builtins(PyThreadState *tstate)
     PyObject *common_objs[NUM_COMMON_CONSTANTS] = {NULL};
     common_objs[CONSTANT_ASSERTIONERROR] = PyExc_AssertionError;
     common_objs[CONSTANT_NOTIMPLEMENTEDERROR] = PyExc_NotImplementedError;
+    common_objs[CONSTANT_TYPEERROR] = PyExc_TypeError;
     common_objs[CONSTANT_BUILTIN_TUPLE] = (PyObject *)&PyTuple_Type;
     common_objs[CONSTANT_BUILTIN_ALL] = all;
     common_objs[CONSTANT_BUILTIN_ANY] = any;
