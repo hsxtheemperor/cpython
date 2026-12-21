@@ -431,6 +431,7 @@ const uint32_t _PyUop_Flags[MAX_UOP_ID+1] = {
     [_RECORD_CALLABLE_KW] = HAS_ARG_FLAG | HAS_RECORDS_VALUE_FLAG,
     [_RECORD_BOUND_METHOD] = HAS_ARG_FLAG | HAS_RECORDS_VALUE_FLAG,
     [_RECORD_CODE] = HAS_RECORDS_VALUE_FLAG,
+    [_CHECK_INT] = HAS_ERROR_FLAG,
 };
 
 const ReplicationRange _PyUop_Replication[MAX_UOP_ID+1] = {
@@ -3902,6 +3903,15 @@ const _PyUopCachingInfo _PyUop_Caching[MAX_UOP_ID+1] = {
             { 3, 3, _GUARD_IP_RETURN_GENERATOR_r33 },
         },
     },
+    [_CHECK_INT] = {
+        .best = { 0, 1, 2, 3 },
+        .entries = {
+            { 1, 0, _CHECK_INT_r01 },
+            { 1, 1, _CHECK_INT_r11 },
+            { 2, 2, _CHECK_INT_r22 },
+            { 3, 3, _CHECK_INT_r33 },
+        },
+    },
 };
 
 const uint16_t _PyUop_Uncached[MAX_UOP_REGS_ID+1] = {
@@ -4836,6 +4846,10 @@ const uint16_t _PyUop_Uncached[MAX_UOP_REGS_ID+1] = {
     [_GUARD_IP_RETURN_GENERATOR_r11] = _GUARD_IP_RETURN_GENERATOR,
     [_GUARD_IP_RETURN_GENERATOR_r22] = _GUARD_IP_RETURN_GENERATOR,
     [_GUARD_IP_RETURN_GENERATOR_r33] = _GUARD_IP_RETURN_GENERATOR,
+    [_CHECK_INT_r01] = _CHECK_INT,
+    [_CHECK_INT_r11] = _CHECK_INT,
+    [_CHECK_INT_r22] = _CHECK_INT,
+    [_CHECK_INT_r33] = _CHECK_INT,
 };
 
 const uint16_t _PyUop_SpillsAndReloads[4][4] = {
@@ -5068,6 +5082,11 @@ const char *const _PyOpcode_uop_name[MAX_UOP_REGS_ID+1] = {
     [_CHECK_FUNCTION_VERSION_INLINE_r33] = "_CHECK_FUNCTION_VERSION_INLINE_r33",
     [_CHECK_FUNCTION_VERSION_KW] = "_CHECK_FUNCTION_VERSION_KW",
     [_CHECK_FUNCTION_VERSION_KW_r11] = "_CHECK_FUNCTION_VERSION_KW_r11",
+    [_CHECK_INT] = "_CHECK_INT",
+    [_CHECK_INT_r01] = "_CHECK_INT_r01",
+    [_CHECK_INT_r11] = "_CHECK_INT_r11",
+    [_CHECK_INT_r22] = "_CHECK_INT_r22",
+    [_CHECK_INT_r33] = "_CHECK_INT_r33",
     [_CHECK_IS_NOT_PY_CALLABLE] = "_CHECK_IS_NOT_PY_CALLABLE",
     [_CHECK_IS_NOT_PY_CALLABLE_r00] = "_CHECK_IS_NOT_PY_CALLABLE_r00",
     [_CHECK_IS_NOT_PY_CALLABLE_EX] = "_CHECK_IS_NOT_PY_CALLABLE_EX",
@@ -6976,6 +6995,8 @@ int _PyUop_num_popped(int opcode, int oparg)
         case _RECORD_BOUND_METHOD:
             return 0;
         case _RECORD_CODE:
+            return 0;
+        case _CHECK_INT:
             return 0;
         default:
             return -1;

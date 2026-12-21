@@ -5192,6 +5192,33 @@
             DISPATCH();
         }
 
+        TARGET(CHECK_INT) {
+            #if _Py_TAIL_CALL_INTERP
+            int opcode = CHECK_INT;
+            (void)(opcode);
+            #endif
+            frame->instr_ptr = next_instr;
+            next_instr += 1;
+            INSTRUCTION_STATS(CHECK_INT);
+            _PyStackRef value;
+            value = stack_pointer[-1];
+            PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
+            if (!PyLong_Check(value_o)) {
+                _PyFrame_SetStackPointer(frame, stack_pointer);
+                _PyFrame_StackPointerValidate(frame);
+                _PyErr_Format(tstate, PyExc_TypeError,
+                              "expected int, got %.100s",
+                              Py_TYPE(value_o)->tp_name);
+                _PyFrame_StackPointerInvalidate(frame);
+                assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                _PyFrame_StackPointerValidate(frame);
+                PyStackRef_CLOSE(value);
+                _PyFrame_StackPointerInvalidate(frame);
+                JUMP_TO_LABEL(error);
+            }
+            DISPATCH();
+        }
+
         TARGET(CLEANUP_THROW) {
             #if _Py_TAIL_CALL_INTERP
             int opcode = CLEANUP_THROW;

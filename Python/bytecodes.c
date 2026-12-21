@@ -6561,6 +6561,17 @@ dummy_func(
             goto error;
         }
 
+        inst(CHECK_INT, (value -- value)) {
+            PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
+            if (!PyLong_Check(value_o)) {
+                _PyErr_Format(tstate, PyExc_TypeError,
+                              "expected int, got %.100s",
+                              Py_TYPE(value_o)->tp_name);
+                PyStackRef_CLOSE(value);
+                ERROR_IF(true);
+            }
+        }
+
         spilled label(start_frame) {
             #ifdef Py_DEBUG
             assert(frame->stackpointer_valid == 1);

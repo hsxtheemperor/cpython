@@ -5817,15 +5817,7 @@ codegen_annassign(compiler *c, stmt_ty s)
                 /* Emit runtime type check for int-annotated locals:
                    x: int = "hi" raises TypeError, x: int = 4 is unchanged.
                    Stack: [..., value] */
-                ADDOP_I(c, loc, COPY, 1);              // [..., value, value]
-                ADDOP_NAME(c, loc, LOAD_GLOBAL, &_Py_ID(int), names);  // [..., value, value, int]
-                ADDOP_I(c, loc, CALL_INTRINSIC_2,
-                        INTRINSIC_MATCH_CLASS_ISINSTANCE);  // [..., value, result]
-                NEW_JUMP_TARGET_LABEL(c, do_store);
-                ADDOP_JUMP(c, loc, POP_JUMP_IF_TRUE, do_store);  // [..., value]
-                ADDOP_I(c, loc, LOAD_COMMON_CONSTANT, CONSTANT_TYPEERROR);  // [..., value, TypeError]
-                ADDOP_I(c, loc, RAISE_VARARGS, 1);  // raises TypeError
-                USE_LABEL(c, do_store);
+                ADDOP_I(c, loc, CHECK_INT, 0);        // [..., value]
                 VISIT(c, expr, targ);  // [...]
             }
             else {
