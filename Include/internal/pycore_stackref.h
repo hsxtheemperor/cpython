@@ -375,6 +375,22 @@ extern intptr_t PyStackRef_UntagInt(_PyStackRef ref);
 
 extern _PyStackRef PyStackRef_TagInt(intptr_t i);
 
+/* Raw int64 support for raw int64 locals */
+static inline _PyStackRef
+_PyStackRef_FromInt64(int64_t i)
+{
+    return PyStackRef_TagInt((intptr_t)i);
+}
+#define PyStackRef_FromInt64(i) _PyStackRef_FromInt64(i)
+
+static inline int64_t
+_PyStackRef_AsInt64(_PyStackRef ref)
+{
+    assert(PyStackRef_IsTaggedInt(ref));
+    return (int64_t)PyStackRef_UntagInt(ref);
+}
+#define PyStackRef_AsInt64(ref) _PyStackRef_AsInt64(ref)
+
 /* Increments a tagged int, but does not check for overflow */
 extern _PyStackRef PyStackRef_IncrementTaggedIntNoOverflow(_PyStackRef ref);
 
@@ -743,6 +759,20 @@ PyStackRef_XCLOSE(_PyStackRef ref)
 
 
 #endif // !defined(Py_GIL_DISABLED) && defined(Py_STACKREF_DEBUG)
+
+/* Raw int64 support for raw int64 locals - always available */
+static inline _PyStackRef
+_PyStackRef_FromInt64(int64_t i)
+{
+    return PyStackRef_TagInt((intptr_t)i);
+}
+static inline int64_t
+_PyStackRef_AsInt64(_PyStackRef ref)
+{
+    assert(PyStackRef_IsTaggedInt(ref));
+    return (int64_t)PyStackRef_UntagInt(ref);
+}
+
 
 static inline PyTypeObject *
 PyStackRef_TYPE(_PyStackRef stackref) {

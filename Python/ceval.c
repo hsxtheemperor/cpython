@@ -1,5 +1,6 @@
 /* Execute compiled code */
 
+#include "pycore_stackref.h"
 #include "ceval.h"
 #include "pycore_long.h"
 
