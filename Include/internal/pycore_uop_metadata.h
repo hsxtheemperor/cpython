@@ -59,7 +59,9 @@ const uint32_t _PyUop_Flags[MAX_UOP_ID+1] = {
     [_LOAD_FAST_BORROW_7] = HAS_LOCAL_FLAG | HAS_PURE_FLAG,
     [_LOAD_FAST_BORROW] = HAS_ARG_FLAG | HAS_LOCAL_FLAG | HAS_PURE_FLAG,
     [_LOAD_FAST_AND_CLEAR] = HAS_ARG_FLAG | HAS_LOCAL_FLAG,
+    [_LOAD_FAST_RAW] = HAS_ARG_FLAG | HAS_LOCAL_FLAG | HAS_ERROR_FLAG | HAS_PURE_FLAG,
     [_LOAD_CONST] = HAS_ARG_FLAG | HAS_CONST_FLAG,
+    [_LOAD_CONST_RAW] = HAS_ARG_FLAG | HAS_CONST_FLAG | HAS_ESCAPES_FLAG | HAS_PURE_FLAG,
     [_LOAD_SMALL_INT_0] = 0,
     [_LOAD_SMALL_INT_1] = 0,
     [_LOAD_SMALL_INT_2] = 0,
@@ -188,6 +190,7 @@ const uint32_t _PyUop_Flags[MAX_UOP_ID+1] = {
     [_UNPACK_SEQUENCE_LIST] = HAS_ARG_FLAG | HAS_DEOPT_FLAG | HAS_ESCAPES_FLAG,
     [_UNPACK_EX] = HAS_ARG_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
     [_STORE_ATTR] = HAS_ARG_FLAG | HAS_NAME_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
+    [_STORE_FAST_RAW] = HAS_ARG_FLAG | HAS_LOCAL_FLAG | HAS_PURE_FLAG,
     [_STORE_GLOBAL] = HAS_ARG_FLAG | HAS_NAME_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
     [_LOAD_LOCALS] = HAS_ERROR_FLAG,
     [_LOAD_FROM_DICT_OR_GLOBALS] = HAS_ARG_FLAG | HAS_NAME_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
@@ -204,6 +207,8 @@ const uint32_t _PyUop_Flags[MAX_UOP_ID+1] = {
     [_LOAD_DEREF] = HAS_ARG_FLAG | HAS_FREE_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
     [_STORE_DEREF] = HAS_ARG_FLAG | HAS_FREE_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
     [_COPY_FREE_VARS] = HAS_ARG_FLAG,
+    [_ADD_I64] = HAS_ESCAPES_FLAG | HAS_PURE_FLAG,
+    [_BOX_INT] = HAS_ERROR_FLAG | HAS_ESCAPES_FLAG | HAS_PURE_FLAG,
     [_BUILD_STRING] = HAS_ARG_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
     [_BUILD_INTERPOLATION] = HAS_ARG_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
     [_BUILD_TEMPLATE] = HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
@@ -432,6 +437,7 @@ const uint32_t _PyUop_Flags[MAX_UOP_ID+1] = {
     [_RECORD_BOUND_METHOD] = HAS_ARG_FLAG | HAS_RECORDS_VALUE_FLAG,
     [_RECORD_CODE] = HAS_RECORDS_VALUE_FLAG,
     [_CHECK_INT] = HAS_ERROR_FLAG,
+    [_UNBOX_INT] = HAS_ERROR_FLAG | HAS_ESCAPES_FLAG | HAS_PURE_FLAG,
 };
 
 const ReplicationRange _PyUop_Replication[MAX_UOP_ID+1] = {
@@ -663,12 +669,30 @@ const _PyUopCachingInfo _PyUop_Caching[MAX_UOP_ID+1] = {
             { -1, -1, -1 },
         },
     },
+    [_LOAD_FAST_RAW] = {
+        .best = { 0, 1, 2, 2 },
+        .entries = {
+            { 1, 0, _LOAD_FAST_RAW_r01 },
+            { 2, 1, _LOAD_FAST_RAW_r12 },
+            { 3, 2, _LOAD_FAST_RAW_r23 },
+            { -1, -1, -1 },
+        },
+    },
     [_LOAD_CONST] = {
         .best = { 0, 1, 2, 2 },
         .entries = {
             { 1, 0, _LOAD_CONST_r01 },
             { 2, 1, _LOAD_CONST_r12 },
             { 3, 2, _LOAD_CONST_r23 },
+            { -1, -1, -1 },
+        },
+    },
+    [_LOAD_CONST_RAW] = {
+        .best = { 0, 0, 0, 0 },
+        .entries = {
+            { 1, 0, _LOAD_CONST_RAW_r01 },
+            { -1, -1, -1 },
+            { -1, -1, -1 },
             { -1, -1, -1 },
         },
     },
@@ -1824,6 +1848,15 @@ const _PyUopCachingInfo _PyUop_Caching[MAX_UOP_ID+1] = {
             { -1, -1, -1 },
         },
     },
+    [_STORE_FAST_RAW] = {
+        .best = { 0, 1, 2, 3 },
+        .entries = {
+            { 0, 0, _STORE_FAST_RAW_r00 },
+            { 0, 1, _STORE_FAST_RAW_r10 },
+            { 1, 2, _STORE_FAST_RAW_r21 },
+            { 2, 3, _STORE_FAST_RAW_r32 },
+        },
+    },
     [_STORE_GLOBAL] = {
         .best = { 1, 1, 1, 1 },
         .entries = {
@@ -1966,6 +1999,24 @@ const _PyUopCachingInfo _PyUop_Caching[MAX_UOP_ID+1] = {
             { 1, 1, _COPY_FREE_VARS_r11 },
             { 2, 2, _COPY_FREE_VARS_r22 },
             { 3, 3, _COPY_FREE_VARS_r33 },
+        },
+    },
+    [_ADD_I64] = {
+        .best = { 2, 2, 2, 2 },
+        .entries = {
+            { -1, -1, -1 },
+            { -1, -1, -1 },
+            { 1, 2, _ADD_I64_r21 },
+            { -1, -1, -1 },
+        },
+    },
+    [_BOX_INT] = {
+        .best = { 1, 1, 1, 1 },
+        .entries = {
+            { -1, -1, -1 },
+            { 1, 1, _BOX_INT_r11 },
+            { -1, -1, -1 },
+            { -1, -1, -1 },
         },
     },
     [_BUILD_STRING] = {
@@ -3912,6 +3963,15 @@ const _PyUopCachingInfo _PyUop_Caching[MAX_UOP_ID+1] = {
             { 3, 3, _CHECK_INT_r33 },
         },
     },
+    [_UNBOX_INT] = {
+        .best = { 1, 1, 1, 1 },
+        .entries = {
+            { -1, -1, -1 },
+            { 1, 1, _UNBOX_INT_r11 },
+            { -1, -1, -1 },
+            { -1, -1, -1 },
+        },
+    },
 };
 
 const uint16_t _PyUop_Uncached[MAX_UOP_REGS_ID+1] = {
@@ -3985,9 +4045,13 @@ const uint16_t _PyUop_Uncached[MAX_UOP_REGS_ID+1] = {
     [_LOAD_FAST_AND_CLEAR_r01] = _LOAD_FAST_AND_CLEAR,
     [_LOAD_FAST_AND_CLEAR_r12] = _LOAD_FAST_AND_CLEAR,
     [_LOAD_FAST_AND_CLEAR_r23] = _LOAD_FAST_AND_CLEAR,
+    [_LOAD_FAST_RAW_r01] = _LOAD_FAST_RAW,
+    [_LOAD_FAST_RAW_r12] = _LOAD_FAST_RAW,
+    [_LOAD_FAST_RAW_r23] = _LOAD_FAST_RAW,
     [_LOAD_CONST_r01] = _LOAD_CONST,
     [_LOAD_CONST_r12] = _LOAD_CONST,
     [_LOAD_CONST_r23] = _LOAD_CONST,
+    [_LOAD_CONST_RAW_r01] = _LOAD_CONST_RAW,
     [_LOAD_SMALL_INT_0_r01] = _LOAD_SMALL_INT_0,
     [_LOAD_SMALL_INT_0_r12] = _LOAD_SMALL_INT_0,
     [_LOAD_SMALL_INT_0_r23] = _LOAD_SMALL_INT_0,
@@ -4322,6 +4386,10 @@ const uint16_t _PyUop_Uncached[MAX_UOP_REGS_ID+1] = {
     [_UNPACK_SEQUENCE_LIST_r10] = _UNPACK_SEQUENCE_LIST,
     [_UNPACK_EX_r10] = _UNPACK_EX,
     [_STORE_ATTR_r20] = _STORE_ATTR,
+    [_STORE_FAST_RAW_r00] = _STORE_FAST_RAW,
+    [_STORE_FAST_RAW_r10] = _STORE_FAST_RAW,
+    [_STORE_FAST_RAW_r21] = _STORE_FAST_RAW,
+    [_STORE_FAST_RAW_r32] = _STORE_FAST_RAW,
     [_STORE_GLOBAL_r10] = _STORE_GLOBAL,
     [_LOAD_LOCALS_r01] = _LOAD_LOCALS,
     [_LOAD_LOCALS_r12] = _LOAD_LOCALS,
@@ -4349,6 +4417,8 @@ const uint16_t _PyUop_Uncached[MAX_UOP_REGS_ID+1] = {
     [_COPY_FREE_VARS_r11] = _COPY_FREE_VARS,
     [_COPY_FREE_VARS_r22] = _COPY_FREE_VARS,
     [_COPY_FREE_VARS_r33] = _COPY_FREE_VARS,
+    [_ADD_I64_r21] = _ADD_I64,
+    [_BOX_INT_r11] = _BOX_INT,
     [_BUILD_STRING_r01] = _BUILD_STRING,
     [_BUILD_INTERPOLATION_r01] = _BUILD_INTERPOLATION,
     [_BUILD_TEMPLATE_r21] = _BUILD_TEMPLATE,
@@ -4850,6 +4920,7 @@ const uint16_t _PyUop_Uncached[MAX_UOP_REGS_ID+1] = {
     [_CHECK_INT_r11] = _CHECK_INT,
     [_CHECK_INT_r22] = _CHECK_INT,
     [_CHECK_INT_r33] = _CHECK_INT,
+    [_UNBOX_INT_r11] = _UNBOX_INT,
 };
 
 const uint16_t _PyUop_SpillsAndReloads[4][4] = {
@@ -4868,6 +4939,8 @@ const uint16_t _PyUop_SpillsAndReloads[4][4] = {
 };
 
 const char *const _PyOpcode_uop_name[MAX_UOP_REGS_ID+1] = {
+    [_ADD_I64] = "_ADD_I64",
+    [_ADD_I64_r21] = "_ADD_I64_r21",
     [_ALLOCATE_OBJECT] = "_ALLOCATE_OBJECT",
     [_ALLOCATE_OBJECT_r00] = "_ALLOCATE_OBJECT_r00",
     [_BINARY_OP] = "_BINARY_OP",
@@ -4987,6 +5060,8 @@ const char *const _PyOpcode_uop_name[MAX_UOP_REGS_ID+1] = {
     [_BINARY_OP_TRUEDIV_FLOAT_INPLACE_RIGHT_r23] = "_BINARY_OP_TRUEDIV_FLOAT_INPLACE_RIGHT_r23",
     [_BINARY_SLICE] = "_BINARY_SLICE",
     [_BINARY_SLICE_r31] = "_BINARY_SLICE_r31",
+    [_BOX_INT] = "_BOX_INT",
+    [_BOX_INT_r11] = "_BOX_INT_r11",
     [_BUILD_INTERPOLATION] = "_BUILD_INTERPOLATION",
     [_BUILD_INTERPOLATION_r01] = "_BUILD_INTERPOLATION_r01",
     [_BUILD_LIST] = "_BUILD_LIST",
@@ -5762,6 +5837,8 @@ const char *const _PyOpcode_uop_name[MAX_UOP_REGS_ID+1] = {
     [_LOAD_CONST_INLINE_BORROW_r01] = "_LOAD_CONST_INLINE_BORROW_r01",
     [_LOAD_CONST_INLINE_BORROW_r12] = "_LOAD_CONST_INLINE_BORROW_r12",
     [_LOAD_CONST_INLINE_BORROW_r23] = "_LOAD_CONST_INLINE_BORROW_r23",
+    [_LOAD_CONST_RAW] = "_LOAD_CONST_RAW",
+    [_LOAD_CONST_RAW_r01] = "_LOAD_CONST_RAW_r01",
     [_LOAD_DEREF] = "_LOAD_DEREF",
     [_LOAD_DEREF_r01] = "_LOAD_DEREF_r01",
     [_LOAD_FAST] = "_LOAD_FAST",
@@ -5844,6 +5921,10 @@ const char *const _PyOpcode_uop_name[MAX_UOP_REGS_ID+1] = {
     [_LOAD_FAST_CHECK_r01] = "_LOAD_FAST_CHECK_r01",
     [_LOAD_FAST_CHECK_r12] = "_LOAD_FAST_CHECK_r12",
     [_LOAD_FAST_CHECK_r23] = "_LOAD_FAST_CHECK_r23",
+    [_LOAD_FAST_RAW] = "_LOAD_FAST_RAW",
+    [_LOAD_FAST_RAW_r01] = "_LOAD_FAST_RAW_r01",
+    [_LOAD_FAST_RAW_r12] = "_LOAD_FAST_RAW_r12",
+    [_LOAD_FAST_RAW_r23] = "_LOAD_FAST_RAW_r23",
     [_LOAD_FROM_DICT_OR_DEREF] = "_LOAD_FROM_DICT_OR_DEREF",
     [_LOAD_FROM_DICT_OR_DEREF_r11] = "_LOAD_FROM_DICT_OR_DEREF_r11",
     [_LOAD_FROM_DICT_OR_GLOBALS] = "_LOAD_FROM_DICT_OR_GLOBALS",
@@ -6064,6 +6145,11 @@ const char *const _PyOpcode_uop_name[MAX_UOP_REGS_ID+1] = {
     [_STORE_ATTR_WITH_HINT_r21] = "_STORE_ATTR_WITH_HINT_r21",
     [_STORE_DEREF] = "_STORE_DEREF",
     [_STORE_DEREF_r10] = "_STORE_DEREF_r10",
+    [_STORE_FAST_RAW] = "_STORE_FAST_RAW",
+    [_STORE_FAST_RAW_r00] = "_STORE_FAST_RAW_r00",
+    [_STORE_FAST_RAW_r10] = "_STORE_FAST_RAW_r10",
+    [_STORE_FAST_RAW_r21] = "_STORE_FAST_RAW_r21",
+    [_STORE_FAST_RAW_r32] = "_STORE_FAST_RAW_r32",
     [_STORE_GLOBAL] = "_STORE_GLOBAL",
     [_STORE_GLOBAL_r10] = "_STORE_GLOBAL_r10",
     [_STORE_NAME] = "_STORE_NAME",
@@ -6177,6 +6263,8 @@ const char *const _PyOpcode_uop_name[MAX_UOP_REGS_ID+1] = {
     [_UNARY_NOT_r11] = "_UNARY_NOT_r11",
     [_UNARY_NOT_r22] = "_UNARY_NOT_r22",
     [_UNARY_NOT_r33] = "_UNARY_NOT_r33",
+    [_UNBOX_INT] = "_UNBOX_INT",
+    [_UNBOX_INT_r11] = "_UNBOX_INT_r11",
     [_UNPACK_EX] = "_UNPACK_EX",
     [_UNPACK_EX_r10] = "_UNPACK_EX_r10",
     [_UNPACK_SEQUENCE] = "_UNPACK_SEQUENCE",
@@ -6252,7 +6340,11 @@ int _PyUop_num_popped(int opcode, int oparg)
             return 0;
         case _LOAD_FAST_AND_CLEAR:
             return 0;
+        case _LOAD_FAST_RAW:
+            return 0;
         case _LOAD_CONST:
+            return 0;
+        case _LOAD_CONST_RAW:
             return 0;
         case _LOAD_SMALL_INT_0:
             return 0;
@@ -6510,6 +6602,8 @@ int _PyUop_num_popped(int opcode, int oparg)
             return 1;
         case _STORE_ATTR:
             return 2;
+        case _STORE_FAST_RAW:
+            return 1;
         case _STORE_GLOBAL:
             return 1;
         case _LOAD_LOCALS:
@@ -6542,6 +6636,10 @@ int _PyUop_num_popped(int opcode, int oparg)
             return 1;
         case _COPY_FREE_VARS:
             return 0;
+        case _ADD_I64:
+            return 2;
+        case _BOX_INT:
+            return 1;
         case _BUILD_STRING:
             return oparg;
         case _BUILD_INTERPOLATION:
@@ -6998,6 +7096,8 @@ int _PyUop_num_popped(int opcode, int oparg)
             return 0;
         case _CHECK_INT:
             return 0;
+        case _UNBOX_INT:
+            return 1;
         default:
             return -1;
     }

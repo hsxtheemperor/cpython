@@ -311,9 +311,28 @@ dummy_func(
             value2 = PyStackRef_Borrow(GETLOCAL(oparg2));
         }
 
+        pure inst(LOAD_FAST_RAW, (-- value)) {
+            _PyStackRef ref = GETLOCAL(oparg);
+            if (PyStackRef_IsNull(ref)) {
+                _PyEval_FormatExcCheckArg(tstate, PyExc_UnboundLocalError,
+                    UNBOUNDLOCAL_ERROR_MSG,
+                    PyTuple_GetItem(_PyFrame_GetCode(frame)->co_localsplusnames, oparg)
+                );
+                ERROR_IF(true);
+            }
+            assert(PyStackRef_IsTaggedInt(ref));
+            value = ref;
+        }
+
         inst(LOAD_CONST, (-- value)) {
             PyObject *obj = GETITEM(FRAME_CO_CONSTS, oparg);
             value = PyStackRef_FromPyObjectBorrow(obj);
+        }
+
+        pure inst(LOAD_CONST_RAW, (-- value)) {
+            PyObject *obj = GETITEM(FRAME_CO_CONSTS, oparg);
+            int64_t val = PyLong_AsLongLong(obj);
+            value = _PyStackRef_FromInt64(val);
         }
 
         replicate(4) inst(LOAD_SMALL_INT, (-- value)) {
@@ -2165,6 +2184,12 @@ dummy_func(
 
         macro(STORE_ATTR) = _SPECIALIZE_STORE_ATTR + unused/3 + _STORE_ATTR;
 
+        pure inst(STORE_FAST_RAW, (value --)) {
+            assert(PyStackRef_IsTaggedInt(value));
+            GETLOCAL(oparg) = value;
+            INPUTS_DEAD();
+        }
+
         inst(STORE_GLOBAL, (v --)) {
             PyObject *name = GETITEM(FRAME_CO_NAMES, oparg);
             int err;
@@ -2425,6 +2450,25 @@ dummy_func(
                 PyObject *o = PyTuple_GET_ITEM(closure, i);
                 frame->localsplus[offset + i] = PyStackRef_FromPyObjectNew(o);
             }
+        }
+
+        pure inst(ADD_I64, (left, right -- res)) {
+            int64_t left_i = _PyStackRef_AsInt64(left);
+            int64_t right_i = _PyStackRef_AsInt64(right);
+            int64_t res_i = left_i + right_i;
+            res = _PyStackRef_FromInt64(res_i);
+            INPUTS_DEAD();
+        }
+
+        pure inst(BOX_INT, (value -- res)) {
+            int64_t value_i = _PyStackRef_AsInt64(value);
+            PyObject *res_o = PyLong_FromLongLong(value_i);
+            if (res_o == NULL) {
+                INPUTS_DEAD();
+                ERROR_IF(true);
+            }
+            INPUTS_DEAD();
+            res = PyStackRef_FromPyObjectSteal(res_o);
         }
 
         inst(BUILD_STRING, (pieces[oparg] -- str)) {
@@ -6655,6 +6699,19 @@ dummy_func(
             (void)prev_instr;
             Py_FatalError("JIT instruction executed in non-jit build.");
 #endif
+        }
+
+        pure inst(UNBOX_INT, (value -- res)) {
+            PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
+            if (!PyLong_Check(value_o)) {
+                _PyErr_Format(tstate, PyExc_TypeError,
+                              "expected int, got %.100s",
+                              Py_TYPE(value_o)->tp_name);
+                INPUTS_DEAD();
+                ERROR_IF(true);
+            }
+            INPUTS_DEAD();
+            res = _PyStackRef_FromInt64(PyLong_AsLongLong(value_o));
         }
 
         label(stop_tracing) {

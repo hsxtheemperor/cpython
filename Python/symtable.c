@@ -2087,13 +2087,28 @@ symtable_visit_stmt(struct symtable *st, stmt_ty s)
                 SET_ERROR_LOCATION(st->st_filename, LOCATION(s));
                 return 0;
             }
+            int flags = DEF_ANNOT;
+            /* Only simple annotation targets create a local binding */
+            if (s->v.AnnAssign.simple) {
+                flags |= DEF_LOCAL;
+            }
+            /* Check if annotation is "int" for raw int64 local.
+               Don't use raw storage for yield expressions, since they
+               can produce any Python object. */
             if (s->v.AnnAssign.simple &&
-                !symtable_add_def(st, e_name->v.Name.id,
-                                  DEF_ANNOT | DEF_LOCAL, LOCATION(e_name))) {
+                s->v.AnnAssign.annotation &&
+                s->v.AnnAssign.annotation->kind == Name_kind &&
+                _PyUnicode_EqualToASCIIString(s->v.AnnAssign.annotation->v.Name.id, "int") == 1 &&
+                !(s->v.AnnAssign.value &&
+                  (s->v.AnnAssign.value->kind == Yield_kind ||
+                   s->v.AnnAssign.value->kind == YieldFrom_kind))) {
+                flags |= DEF_RAW;
+            }
+            if (!symtable_add_def(st, e_name->v.Name.id, flags, LOCATION(e_name))) {
                 return 0;
             }
             else {
-                if (s->v.AnnAssign.value
+                if (s->v.AnnAssign.value && s->v.AnnAssign.simple
                     && !symtable_add_def(st, e_name->v.Name.id, DEF_LOCAL, LOCATION(e_name))) {
                     return 0;
                 }

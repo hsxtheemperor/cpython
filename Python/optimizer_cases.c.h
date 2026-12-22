@@ -74,12 +74,32 @@
             break;
         }
 
+        case _LOAD_FAST_RAW: {
+            JitOptRef value;
+            value = sym_new_not_null(ctx);
+            CHECK_STACK_BOUNDS(1);
+            stack_pointer[0] = value;
+            stack_pointer += 1;
+            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+            break;
+        }
+
         case _LOAD_CONST: {
             JitOptRef value;
             PyCodeObject *co = get_current_code_object(ctx);
             PyObject *val = PyTuple_GET_ITEM(co->co_consts, oparg);
             ADD_OP(_LOAD_CONST_INLINE_BORROW, 0, (uintptr_t)val);
             value = PyJitRef_Borrow(sym_new_const(ctx, val));
+            CHECK_STACK_BOUNDS(1);
+            stack_pointer[0] = value;
+            stack_pointer += 1;
+            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+            break;
+        }
+
+        case _LOAD_CONST_RAW: {
+            JitOptRef value;
+            value = sym_new_not_null(ctx);
             CHECK_STACK_BOUNDS(1);
             stack_pointer[0] = value;
             stack_pointer += 1;
@@ -2174,6 +2194,13 @@
             break;
         }
 
+        case _STORE_FAST_RAW: {
+            CHECK_STACK_BOUNDS(-1);
+            stack_pointer += -1;
+            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+            break;
+        }
+
         case _STORE_GLOBAL: {
             CHECK_STACK_BOUNDS(-1);
             stack_pointer += -1;
@@ -2404,6 +2431,23 @@
             for (int i = 0; i < oparg; ++i) {
                 ctx->frame->locals[offset + i] = sym_new_not_null(ctx);
             }
+            break;
+        }
+
+        case _ADD_I64: {
+            JitOptRef res;
+            res = sym_new_not_null(ctx);
+            CHECK_STACK_BOUNDS(-1);
+            stack_pointer[-2] = res;
+            stack_pointer += -1;
+            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+            break;
+        }
+
+        case _BOX_INT: {
+            JitOptRef res;
+            res = sym_new_not_null(ctx);
+            stack_pointer[-1] = res;
             break;
         }
 
@@ -5863,4 +5907,11 @@
         }
 
         /* _TRACE_RECORD is not a viable micro-op for tier 2 */
+
+        case _UNBOX_INT: {
+            JitOptRef res;
+            res = sym_new_not_null(ctx);
+            stack_pointer[-1] = res;
+            break;
+        }
 

@@ -3375,6 +3375,21 @@ codegen_nameop(compiler *c, location loc,
         }
         ADDOP_N(c, loc, op, mangled, varnames);
         return SUCCESS;
+    case COMPILE_OP_FAST_RAW:
+        switch (ctx) {
+        case Load:
+            op = LOAD_FAST_RAW;
+            ADDOP_N(c, loc, op, mangled, varnames);
+            /* Box the raw int64 to PyObject for compatibility with Python operations */
+            ADDOP_I(c, loc, BOX_INT, 0);
+            break;
+        case Store: op = STORE_FAST_RAW; break;
+        case Del: op = DELETE_FAST; break;  /* Use regular DELETE_FAST for deletion */
+        }
+        if (ctx != Load) {
+            ADDOP_N(c, loc, op, mangled, varnames);
+        }
+        return SUCCESS;
     case COMPILE_OP_GLOBAL:
         switch (ctx) {
         case Load:
@@ -5811,9 +5826,32 @@ codegen_annassign(compiler *c, stmt_ty s)
             SCOPE_TYPE(c) == COMPILE_SCOPE_FUNCTION) {
             expr_ty value = s->v.AnnAssign.value;
             expr_ty ann = s->v.AnnAssign.annotation;
-            if (value->kind != Yield_kind && value->kind != YieldFrom_kind &&
-                ann && ann->kind == Name_kind &&
+            bool is_raw_int = false;
+            /* Check if this is a raw int local (DEF_RAW) */
+            if (ann && ann->kind == Name_kind &&
                 _PyUnicode_EqualToASCIIString(ann->v.Name.id, "int") == 1) {
+                /* Look up the symbol flags to check for DEF_RAW */
+                PySTEntryObject *ste = SYMTABLE_ENTRY(c);
+                PyObject *flags_obj = PyDict_GetItemWithError(ste->ste_symbols, targ->v.Name.id);
+                if (flags_obj != NULL) {
+                    long flags = PyLong_AsLong(flags_obj);
+                    if (flags != -1 || !PyErr_Occurred()) {
+                        if (flags & DEF_RAW) {
+                            is_raw_int = true;
+                        }
+                    }
+                }
+            }
+            if (is_raw_int &&
+                value->kind != Yield_kind && value->kind != YieldFrom_kind) {
+                /* For raw int locals: unbox the value to int64, then store raw.
+                   Stack: [..., value] */
+                ADDOP_I(c, loc, UNBOX_INT, 0);        // [..., int64]
+                VISIT(c, expr, targ);  // [...]
+            }
+            else if (value->kind != Yield_kind && value->kind != YieldFrom_kind &&
+                     ann && ann->kind == Name_kind &&
+                     _PyUnicode_EqualToASCIIString(ann->v.Name.id, "int") == 1) {
                 /* Emit runtime type check for int-annotated locals:
                    x: int = "hi" raises TypeError, x: int = 4 is unchanged.
                    Stack: [..., value] */
