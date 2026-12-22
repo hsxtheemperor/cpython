@@ -158,11 +158,17 @@ int _PyOpcode_num_popped(int opcode, int oparg)  {
             return 3;
         case CALL_TYPE_1:
             return 3;
+        case CHECK_BOOL:
+            return 1;
         case CHECK_EG_MATCH:
             return 2;
         case CHECK_EXC_MATCH:
             return 2;
+        case CHECK_FLOAT:
+            return 1;
         case CHECK_INT:
+            return 1;
+        case CHECK_STR:
             return 1;
         case CLEANUP_THROW:
             return 4;
@@ -669,11 +675,17 @@ int _PyOpcode_num_pushed(int opcode, int oparg)  {
             return 1;
         case CALL_TYPE_1:
             return 1;
+        case CHECK_BOOL:
+            return 1;
         case CHECK_EG_MATCH:
             return 2;
         case CHECK_EXC_MATCH:
             return 2;
+        case CHECK_FLOAT:
+            return 1;
         case CHECK_INT:
+            return 1;
+        case CHECK_STR:
             return 1;
         case CLEANUP_THROW:
             return 3;
@@ -1193,9 +1205,12 @@ const struct opcode_metadata _PyOpcode_opcode_metadata[269] = {
     [CALL_STR_1] = { true, INSTR_FMT_IBC00, HAS_ARG_FLAG | HAS_EVAL_BREAK_FLAG | HAS_EXIT_FLAG | HAS_ERROR_FLAG | HAS_ERROR_NO_POP_FLAG | HAS_ESCAPES_FLAG },
     [CALL_TUPLE_1] = { true, INSTR_FMT_IBC00, HAS_ARG_FLAG | HAS_EVAL_BREAK_FLAG | HAS_EXIT_FLAG | HAS_ERROR_FLAG | HAS_ERROR_NO_POP_FLAG | HAS_ESCAPES_FLAG },
     [CALL_TYPE_1] = { true, INSTR_FMT_IBC00, HAS_ARG_FLAG | HAS_EXIT_FLAG | HAS_ESCAPES_FLAG },
+    [CHECK_BOOL] = { true, INSTR_FMT_IX, HAS_ERROR_FLAG },
     [CHECK_EG_MATCH] = { true, INSTR_FMT_IX, HAS_ERROR_FLAG | HAS_ESCAPES_FLAG },
     [CHECK_EXC_MATCH] = { true, INSTR_FMT_IX, HAS_ERROR_FLAG | HAS_ERROR_NO_POP_FLAG | HAS_ESCAPES_FLAG },
+    [CHECK_FLOAT] = { true, INSTR_FMT_IX, HAS_ERROR_FLAG },
     [CHECK_INT] = { true, INSTR_FMT_IX, HAS_ERROR_FLAG },
+    [CHECK_STR] = { true, INSTR_FMT_IX, HAS_ERROR_FLAG },
     [CLEANUP_THROW] = { true, INSTR_FMT_IX, HAS_ERROR_FLAG | HAS_ERROR_NO_POP_FLAG | HAS_ESCAPES_FLAG },
     [COMPARE_OP] = { true, INSTR_FMT_IBC, HAS_ARG_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG },
     [COMPARE_OP_FLOAT] = { true, INSTR_FMT_IBC, HAS_ARG_FLAG | HAS_EXIT_FLAG },
@@ -1452,9 +1467,12 @@ _PyOpcode_macro_expansion[256] = {
     [CALL_STR_1] = { .nuops = 5, .uops = { { _GUARD_NOS_NULL, OPARG_SIMPLE, 3 }, { _GUARD_CALLABLE_STR_1, OPARG_SIMPLE, 3 }, { _CALL_STR_1, OPARG_SIMPLE, 3 }, { _POP_TOP, OPARG_SIMPLE, 3 }, { _CHECK_PERIODIC_AT_END, OPARG_REPLACED, 3 } } },
     [CALL_TUPLE_1] = { .nuops = 5, .uops = { { _GUARD_NOS_NULL, OPARG_SIMPLE, 3 }, { _GUARD_CALLABLE_TUPLE_1, OPARG_SIMPLE, 3 }, { _CALL_TUPLE_1, OPARG_SIMPLE, 3 }, { _POP_TOP, OPARG_SIMPLE, 3 }, { _CHECK_PERIODIC_AT_END, OPARG_REPLACED, 3 } } },
     [CALL_TYPE_1] = { .nuops = 4, .uops = { { _GUARD_NOS_NULL, OPARG_SIMPLE, 3 }, { _GUARD_CALLABLE_TYPE_1, OPARG_SIMPLE, 3 }, { _CALL_TYPE_1, OPARG_SIMPLE, 3 }, { _POP_TOP, OPARG_SIMPLE, 3 } } },
+    [CHECK_BOOL] = { .nuops = 1, .uops = { { _CHECK_BOOL, OPARG_SIMPLE, 0 } } },
     [CHECK_EG_MATCH] = { .nuops = 1, .uops = { { _CHECK_EG_MATCH, OPARG_SIMPLE, 0 } } },
     [CHECK_EXC_MATCH] = { .nuops = 1, .uops = { { _CHECK_EXC_MATCH, OPARG_SIMPLE, 0 } } },
+    [CHECK_FLOAT] = { .nuops = 1, .uops = { { _CHECK_FLOAT, OPARG_SIMPLE, 0 } } },
     [CHECK_INT] = { .nuops = 1, .uops = { { _CHECK_INT, OPARG_SIMPLE, 0 } } },
+    [CHECK_STR] = { .nuops = 1, .uops = { { _CHECK_STR, OPARG_SIMPLE, 0 } } },
     [COMPARE_OP] = { .nuops = 1, .uops = { { _COMPARE_OP, OPARG_SIMPLE, 0 } } },
     [COMPARE_OP_FLOAT] = { .nuops = 5, .uops = { { _GUARD_TOS_FLOAT, OPARG_SIMPLE, 0 }, { _GUARD_NOS_FLOAT, OPARG_SIMPLE, 0 }, { _COMPARE_OP_FLOAT, OPARG_SIMPLE, 1 }, { _POP_TOP_FLOAT, OPARG_SIMPLE, 1 }, { _POP_TOP_FLOAT, OPARG_SIMPLE, 1 } } },
     [COMPARE_OP_INT] = { .nuops = 5, .uops = { { _GUARD_TOS_INT, OPARG_SIMPLE, 0 }, { _GUARD_NOS_INT, OPARG_SIMPLE, 0 }, { _COMPARE_OP_INT, OPARG_SIMPLE, 1 }, { _POP_TOP_INT, OPARG_SIMPLE, 1 }, { _POP_TOP_INT, OPARG_SIMPLE, 1 } } },
@@ -1660,9 +1678,12 @@ const char *_PyOpcode_OpName[269] = {
     [CALL_STR_1] = "CALL_STR_1",
     [CALL_TUPLE_1] = "CALL_TUPLE_1",
     [CALL_TYPE_1] = "CALL_TYPE_1",
+    [CHECK_BOOL] = "CHECK_BOOL",
     [CHECK_EG_MATCH] = "CHECK_EG_MATCH",
     [CHECK_EXC_MATCH] = "CHECK_EXC_MATCH",
+    [CHECK_FLOAT] = "CHECK_FLOAT",
     [CHECK_INT] = "CHECK_INT",
+    [CHECK_STR] = "CHECK_STR",
     [CLEANUP_THROW] = "CLEANUP_THROW",
     [COMPARE_OP] = "COMPARE_OP",
     [COMPARE_OP_FLOAT] = "COMPARE_OP_FLOAT",
@@ -1884,9 +1905,6 @@ const uint8_t _PyOpcode_Caches[256] = {
 PyAPI_DATA(const uint8_t) _PyOpcode_Deopt[256];
 #ifdef NEED_OPCODE_METADATA
 const uint8_t _PyOpcode_Deopt[256] = {
-    [123] = 123,
-    [124] = 124,
-    [125] = 125,
     [126] = 126,
     [127] = 127,
     [219] = 219,
@@ -1962,9 +1980,12 @@ const uint8_t _PyOpcode_Deopt[256] = {
     [CALL_STR_1] = CALL,
     [CALL_TUPLE_1] = CALL,
     [CALL_TYPE_1] = CALL,
+    [CHECK_BOOL] = CHECK_BOOL,
     [CHECK_EG_MATCH] = CHECK_EG_MATCH,
     [CHECK_EXC_MATCH] = CHECK_EXC_MATCH,
+    [CHECK_FLOAT] = CHECK_FLOAT,
     [CHECK_INT] = CHECK_INT,
+    [CHECK_STR] = CHECK_STR,
     [CLEANUP_THROW] = CLEANUP_THROW,
     [COMPARE_OP] = COMPARE_OP,
     [COMPARE_OP_FLOAT] = COMPARE_OP,
@@ -2145,9 +2166,6 @@ const uint8_t _PyOpcode_Deopt[256] = {
 #endif // NEED_OPCODE_METADATA
 
 #define EXTRA_CASES \
-    case 123: \
-    case 124: \
-    case 125: \
     case 126: \
     case 127: \
     case 219: \

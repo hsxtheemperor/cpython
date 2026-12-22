@@ -255,8 +255,10 @@ const uint32_t _PyUop_Flags[MAX_UOP_ID+1] = {
     [_GUARD_TOS_FROZENSET] = HAS_EXIT_FLAG,
     [_CONTAINS_OP_SET] = HAS_ARG_FLAG | HAS_ERROR_FLAG | HAS_ERROR_NO_POP_FLAG | HAS_ESCAPES_FLAG,
     [_CONTAINS_OP_DICT] = HAS_ARG_FLAG | HAS_ERROR_FLAG | HAS_ERROR_NO_POP_FLAG | HAS_ESCAPES_FLAG,
+    [_CHECK_BOOL] = HAS_ERROR_FLAG,
     [_CHECK_EG_MATCH] = HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
     [_CHECK_EXC_MATCH] = HAS_ERROR_FLAG | HAS_ERROR_NO_POP_FLAG | HAS_ESCAPES_FLAG,
+    [_CHECK_FLOAT] = HAS_ERROR_FLAG,
     [_IMPORT_NAME] = HAS_ARG_FLAG | HAS_NAME_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
     [_IMPORT_FROM] = HAS_ARG_FLAG | HAS_NAME_FLAG | HAS_ERROR_FLAG | HAS_ESCAPES_FLAG,
     [_IS_NONE] = HAS_ESCAPES_FLAG,
@@ -437,6 +439,7 @@ const uint32_t _PyUop_Flags[MAX_UOP_ID+1] = {
     [_RECORD_BOUND_METHOD] = HAS_ARG_FLAG | HAS_RECORDS_VALUE_FLAG,
     [_RECORD_CODE] = HAS_RECORDS_VALUE_FLAG,
     [_CHECK_INT] = HAS_ERROR_FLAG,
+    [_CHECK_STR] = HAS_ERROR_FLAG,
     [_UNBOX_INT] = HAS_ERROR_FLAG | HAS_ESCAPES_FLAG | HAS_PURE_FLAG,
 };
 
@@ -2433,6 +2436,15 @@ const _PyUopCachingInfo _PyUop_Caching[MAX_UOP_ID+1] = {
             { -1, -1, -1 },
         },
     },
+    [_CHECK_BOOL] = {
+        .best = { 0, 1, 2, 3 },
+        .entries = {
+            { 1, 0, _CHECK_BOOL_r01 },
+            { 1, 1, _CHECK_BOOL_r11 },
+            { 2, 2, _CHECK_BOOL_r22 },
+            { 3, 3, _CHECK_BOOL_r33 },
+        },
+    },
     [_CHECK_EG_MATCH] = {
         .best = { 2, 2, 2, 2 },
         .entries = {
@@ -2449,6 +2461,15 @@ const _PyUopCachingInfo _PyUop_Caching[MAX_UOP_ID+1] = {
             { -1, -1, -1 },
             { 2, 2, _CHECK_EXC_MATCH_r22 },
             { -1, -1, -1 },
+        },
+    },
+    [_CHECK_FLOAT] = {
+        .best = { 0, 1, 2, 3 },
+        .entries = {
+            { 1, 0, _CHECK_FLOAT_r01 },
+            { 1, 1, _CHECK_FLOAT_r11 },
+            { 2, 2, _CHECK_FLOAT_r22 },
+            { 3, 3, _CHECK_FLOAT_r33 },
         },
     },
     [_IMPORT_NAME] = {
@@ -3963,6 +3984,15 @@ const _PyUopCachingInfo _PyUop_Caching[MAX_UOP_ID+1] = {
             { 3, 3, _CHECK_INT_r33 },
         },
     },
+    [_CHECK_STR] = {
+        .best = { 0, 1, 2, 3 },
+        .entries = {
+            { 1, 0, _CHECK_STR_r01 },
+            { 1, 1, _CHECK_STR_r11 },
+            { 2, 2, _CHECK_STR_r22 },
+            { 3, 3, _CHECK_STR_r33 },
+        },
+    },
     [_UNBOX_INT] = {
         .best = { 1, 1, 1, 1 },
         .entries = {
@@ -4512,8 +4542,16 @@ const uint16_t _PyUop_Uncached[MAX_UOP_REGS_ID+1] = {
     [_GUARD_TOS_FROZENSET_r33] = _GUARD_TOS_FROZENSET,
     [_CONTAINS_OP_SET_r23] = _CONTAINS_OP_SET,
     [_CONTAINS_OP_DICT_r23] = _CONTAINS_OP_DICT,
+    [_CHECK_BOOL_r01] = _CHECK_BOOL,
+    [_CHECK_BOOL_r11] = _CHECK_BOOL,
+    [_CHECK_BOOL_r22] = _CHECK_BOOL,
+    [_CHECK_BOOL_r33] = _CHECK_BOOL,
     [_CHECK_EG_MATCH_r22] = _CHECK_EG_MATCH,
     [_CHECK_EXC_MATCH_r22] = _CHECK_EXC_MATCH,
+    [_CHECK_FLOAT_r01] = _CHECK_FLOAT,
+    [_CHECK_FLOAT_r11] = _CHECK_FLOAT,
+    [_CHECK_FLOAT_r22] = _CHECK_FLOAT,
+    [_CHECK_FLOAT_r33] = _CHECK_FLOAT,
     [_IMPORT_NAME_r21] = _IMPORT_NAME,
     [_IMPORT_FROM_r12] = _IMPORT_FROM,
     [_IS_NONE_r11] = _IS_NONE,
@@ -4920,6 +4958,10 @@ const uint16_t _PyUop_Uncached[MAX_UOP_REGS_ID+1] = {
     [_CHECK_INT_r11] = _CHECK_INT,
     [_CHECK_INT_r22] = _CHECK_INT,
     [_CHECK_INT_r33] = _CHECK_INT,
+    [_CHECK_STR_r01] = _CHECK_STR,
+    [_CHECK_STR_r11] = _CHECK_STR,
+    [_CHECK_STR_r22] = _CHECK_STR,
+    [_CHECK_STR_r33] = _CHECK_STR,
     [_UNBOX_INT_r11] = _UNBOX_INT,
 };
 
@@ -5140,12 +5182,22 @@ const char *const _PyOpcode_uop_name[MAX_UOP_REGS_ID+1] = {
     [_CHECK_ATTR_METHOD_LAZY_DICT_r11] = "_CHECK_ATTR_METHOD_LAZY_DICT_r11",
     [_CHECK_ATTR_METHOD_LAZY_DICT_r22] = "_CHECK_ATTR_METHOD_LAZY_DICT_r22",
     [_CHECK_ATTR_METHOD_LAZY_DICT_r33] = "_CHECK_ATTR_METHOD_LAZY_DICT_r33",
+    [_CHECK_BOOL] = "_CHECK_BOOL",
+    [_CHECK_BOOL_r01] = "_CHECK_BOOL_r01",
+    [_CHECK_BOOL_r11] = "_CHECK_BOOL_r11",
+    [_CHECK_BOOL_r22] = "_CHECK_BOOL_r22",
+    [_CHECK_BOOL_r33] = "_CHECK_BOOL_r33",
     [_CHECK_CALL_BOUND_METHOD_EXACT_ARGS] = "_CHECK_CALL_BOUND_METHOD_EXACT_ARGS",
     [_CHECK_CALL_BOUND_METHOD_EXACT_ARGS_r00] = "_CHECK_CALL_BOUND_METHOD_EXACT_ARGS_r00",
     [_CHECK_EG_MATCH] = "_CHECK_EG_MATCH",
     [_CHECK_EG_MATCH_r22] = "_CHECK_EG_MATCH_r22",
     [_CHECK_EXC_MATCH] = "_CHECK_EXC_MATCH",
     [_CHECK_EXC_MATCH_r22] = "_CHECK_EXC_MATCH_r22",
+    [_CHECK_FLOAT] = "_CHECK_FLOAT",
+    [_CHECK_FLOAT_r01] = "_CHECK_FLOAT_r01",
+    [_CHECK_FLOAT_r11] = "_CHECK_FLOAT_r11",
+    [_CHECK_FLOAT_r22] = "_CHECK_FLOAT_r22",
+    [_CHECK_FLOAT_r33] = "_CHECK_FLOAT_r33",
     [_CHECK_FUNCTION_EXACT_ARGS] = "_CHECK_FUNCTION_EXACT_ARGS",
     [_CHECK_FUNCTION_EXACT_ARGS_r00] = "_CHECK_FUNCTION_EXACT_ARGS_r00",
     [_CHECK_FUNCTION_VERSION] = "_CHECK_FUNCTION_VERSION",
@@ -5213,6 +5265,11 @@ const char *const _PyOpcode_uop_name[MAX_UOP_REGS_ID+1] = {
     [_CHECK_STACK_SPACE_OPERAND_r11] = "_CHECK_STACK_SPACE_OPERAND_r11",
     [_CHECK_STACK_SPACE_OPERAND_r22] = "_CHECK_STACK_SPACE_OPERAND_r22",
     [_CHECK_STACK_SPACE_OPERAND_r33] = "_CHECK_STACK_SPACE_OPERAND_r33",
+    [_CHECK_STR] = "_CHECK_STR",
+    [_CHECK_STR_r01] = "_CHECK_STR_r01",
+    [_CHECK_STR_r11] = "_CHECK_STR_r11",
+    [_CHECK_STR_r22] = "_CHECK_STR_r22",
+    [_CHECK_STR_r33] = "_CHECK_STR_r33",
     [_CHECK_VALIDITY] = "_CHECK_VALIDITY",
     [_CHECK_VALIDITY_r00] = "_CHECK_VALIDITY_r00",
     [_CHECK_VALIDITY_r11] = "_CHECK_VALIDITY_r11",
@@ -6732,10 +6789,14 @@ int _PyUop_num_popped(int opcode, int oparg)
             return 2;
         case _CONTAINS_OP_DICT:
             return 2;
+        case _CHECK_BOOL:
+            return 0;
         case _CHECK_EG_MATCH:
             return 2;
         case _CHECK_EXC_MATCH:
             return 1;
+        case _CHECK_FLOAT:
+            return 0;
         case _IMPORT_NAME:
             return 2;
         case _IMPORT_FROM:
@@ -7095,6 +7156,8 @@ int _PyUop_num_popped(int opcode, int oparg)
         case _RECORD_CODE:
             return 0;
         case _CHECK_INT:
+            return 0;
+        case _CHECK_STR:
             return 0;
         case _UNBOX_INT:
             return 1;

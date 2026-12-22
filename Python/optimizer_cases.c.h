@@ -3491,6 +3491,10 @@
             break;
         }
 
+        case _CHECK_BOOL: {
+            break;
+        }
+
         case _CHECK_EG_MATCH: {
             JitOptRef rest;
             JitOptRef match;
@@ -3505,6 +3509,10 @@
             JitOptRef b;
             b = sym_new_not_null(ctx);
             stack_pointer[-1] = b;
+            break;
+        }
+
+        case _CHECK_FLOAT: {
             break;
         }
 
@@ -5903,6 +5911,10 @@
         }
 
         case _CHECK_INT: {
+            break;
+        }
+
+        case _CHECK_STR: {
             break;
         }
 

@@ -5842,20 +5842,38 @@ codegen_annassign(compiler *c, stmt_ty s)
                     }
                 }
             }
-            if (is_raw_int &&
-                value->kind != Yield_kind && value->kind != YieldFrom_kind) {
-                /* For raw int locals: unbox the value to int64, then store raw.
-                   Stack: [..., value] */
-                ADDOP_I(c, loc, UNBOX_INT, 0);        // [..., int64]
-                VISIT(c, expr, targ);  // [...]
-            }
-            else if (value->kind != Yield_kind && value->kind != YieldFrom_kind &&
-                     ann && ann->kind == Name_kind &&
-                     _PyUnicode_EqualToASCIIString(ann->v.Name.id, "int") == 1) {
-                /* Emit runtime type check for int-annotated locals:
+            int check_opcode = 0;
+            if (!is_raw_int && ann && ann->kind == Name_kind) {
+                /* Emit a runtime type check for typed locals that are not
+                   raw int64 locals:
                    x: int = "hi" raises TypeError, x: int = 4 is unchanged.
                    Stack: [..., value] */
-                ADDOP_I(c, loc, CHECK_INT, 0);        // [..., value]
+                if (_PyUnicode_EqualToASCIIString(ann->v.Name.id, "int") == 1) {
+                    check_opcode = CHECK_INT;
+                }
+                else if (_PyUnicode_EqualToASCIIString(ann->v.Name.id, "float") == 1) {
+                    check_opcode = CHECK_FLOAT;
+                }
+                else if (_PyUnicode_EqualToASCIIString(ann->v.Name.id, "str") == 1) {
+                    check_opcode = CHECK_STR;
+                }
+                else if (_PyUnicode_EqualToASCIIString(ann->v.Name.id, "bool") == 1) {
+                    check_opcode = CHECK_BOOL;
+                }
+            }
+            if (value->kind == Yield_kind || value->kind == YieldFrom_kind) {
+                /* Yield expressions can produce any Python object, so they
+                   use regular (boxed) storage without a type check or unbox. */
+                VISIT(c, expr, targ);  // [...]
+            }
+            else if (is_raw_int) {
+                /* For raw int locals: unbox the value to int64, then store raw.
+                   Stack: [..., value] -> [..., int64] */
+                ADDOP_I(c, loc, UNBOX_INT, 0);
+                VISIT(c, expr, targ);  // [...]
+            }
+            else if (check_opcode) {
+                ADDOP_I(c, loc, check_opcode, 0);   // [..., value]
                 VISIT(c, expr, targ);  // [...]
             }
             else {

@@ -521,6 +521,55 @@ class GrammarTests(unittest.TestCase):
             return d
         self.assertEqual(chained(), 60)
 
+    def test_strict_mode_checks(self):
+        # Strict mode: typed function locals enforce their annotation type at
+        # runtime via CHECK_INT/CHECK_FLOAT/CHECK_STR/CHECK_BOOL opcodes.
+        # Valid assignments pass through unchanged.
+        def ok_int():
+            x: int = 42
+            return x
+        self.assertEqual(ok_int(), 42)
+
+        def ok_float():
+            x: float = 1.5
+            return x
+        self.assertEqual(ok_float(), 1.5)
+
+        def ok_str():
+            x: str = "hello"
+            return x
+        self.assertEqual(ok_str(), "hello")
+
+        def ok_bool():
+            x: bool = True
+            return x
+        self.assertEqual(ok_bool(), True)
+
+        # Type mismatches raise TypeError.
+        def bad_int():
+            x: int = "not an int"
+            return x
+        with self.assertRaises(TypeError):
+            bad_int()
+
+        def bad_float():
+            x: float = "not a float"
+            return x
+        with self.assertRaises(TypeError):
+            bad_float()
+
+        def bad_str():
+            x: str = 42
+            return x
+        with self.assertRaises(TypeError):
+            bad_str()
+
+        def bad_bool():
+            x: bool = 1
+            return x
+        with self.assertRaises(TypeError):
+            bad_bool()
+
     def test_funcdef(self):
         ### [decorators] 'def' NAME parameters ['->' test] ':' suite
         ### decorator: '@' namedexpr_test NEWLINE

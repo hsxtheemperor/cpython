@@ -3434,6 +3434,17 @@ dummy_func(
             INPUTS_DEAD();
         }
 
+        inst(CHECK_BOOL, (value -- value)) {
+            PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
+            if (!PyBool_Check(value_o)) {
+                _PyErr_Format(tstate, PyExc_TypeError,
+                              "expected bool, got %.100s",
+                              Py_TYPE(value_o)->tp_name);
+                PyStackRef_CLOSE(value);
+                ERROR_IF(true);
+            }
+        }
+
         inst(CHECK_EG_MATCH, (exc_value_st, match_type_st -- rest, match)) {
             PyObject *exc_value = PyStackRef_AsPyObjectBorrow(exc_value_st);
             PyObject *match_type = PyStackRef_AsPyObjectBorrow(match_type_st);
@@ -3473,6 +3484,17 @@ dummy_func(
             int res = PyErr_GivenExceptionMatches(left_o, right_o);
             PyStackRef_CLOSE(right);
             b = res ? PyStackRef_True : PyStackRef_False;
+        }
+
+        inst(CHECK_FLOAT, (value -- value)) {
+            PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
+            if (!PyFloat_Check(value_o)) {
+                _PyErr_Format(tstate, PyExc_TypeError,
+                              "expected float, got %.100s",
+                              Py_TYPE(value_o)->tp_name);
+                PyStackRef_CLOSE(value);
+                ERROR_IF(true);
+            }
         }
 
         inst(IMPORT_NAME, (level, fromlist -- res)) {
@@ -6610,6 +6632,17 @@ dummy_func(
             if (!PyLong_Check(value_o)) {
                 _PyErr_Format(tstate, PyExc_TypeError,
                               "expected int, got %.100s",
+                              Py_TYPE(value_o)->tp_name);
+                PyStackRef_CLOSE(value);
+                ERROR_IF(true);
+            }
+        }
+
+        inst(CHECK_STR, (value -- value)) {
+            PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
+            if (!PyUnicode_Check(value_o)) {
+                _PyErr_Format(tstate, PyExc_TypeError,
+                              "expected str, got %.100s",
                               Py_TYPE(value_o)->tp_name);
                 PyStackRef_CLOSE(value);
                 ERROR_IF(true);
