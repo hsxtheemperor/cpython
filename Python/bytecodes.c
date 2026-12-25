@@ -320,8 +320,13 @@ dummy_func(
                 );
                 ERROR_IF(true);
             }
-            assert(PyStackRef_IsTaggedInt(ref));
-            value = ref;
+            if (PyStackRef_IsTaggedInt(ref)) {
+                value = ref;
+            }
+            else {
+                /* Promoted (boxed) local: hand the stack an owned reference. */
+                value = PyStackRef_DUP(ref);
+            }
         }
 
         inst(LOAD_CONST, (-- value)) {
@@ -2184,8 +2189,9 @@ dummy_func(
 
         macro(STORE_ATTR) = _SPECIALIZE_STORE_ATTR + unused/3 + _STORE_ATTR;
 
-        pure inst(STORE_FAST_RAW, (value --)) {
-            assert(PyStackRef_IsTaggedInt(value));
+        inst(STORE_FAST_RAW, (value --)) {
+            _PyStackRef old = GETLOCAL(oparg);
+            PyStackRef_XCLOSE(old);
             GETLOCAL(oparg) = value;
             INPUTS_DEAD();
         }
@@ -2452,23 +2458,71 @@ dummy_func(
             }
         }
 
-        pure inst(ADD_I64, (left, right -- res)) {
-            int64_t left_i = _PyStackRef_AsInt64(left);
-            int64_t right_i = _PyStackRef_AsInt64(right);
-            int64_t res_i = left_i + right_i;
-            res = _PyStackRef_FromInt64(res_i);
-            INPUTS_DEAD();
+        inst(ADD_I64, (left, right -- res)) {
+            if (!PyStackRef_IsTaggedInt(left) || !PyStackRef_IsTaggedInt(right)) {
+                /* Boxed operand (promoted slot or non-raw int): boxed Python add.
+                   Tagged ints own no reference; boxed stackrefs are consumed.
+                   Stackrefs are consumed top-of-stack first (right before left). */
+                PyObject *right_o = PyStackRef_IsTaggedInt(right)
+                    ? PyLong_FromLongLong(PyStackRef_AsInt64(right))
+                    : PyStackRef_AsPyObjectSteal(right);
+                PyObject *left_o = PyStackRef_IsTaggedInt(left)
+                    ? PyLong_FromLongLong(PyStackRef_AsInt64(left))
+                    : PyStackRef_AsPyObjectSteal(left);
+                PyObject *sum_o = (left_o != NULL && right_o != NULL)
+                    ? PyNumber_Add(left_o, right_o) : NULL;
+                Py_XDECREF(left_o);
+                Py_XDECREF(right_o);
+                INPUTS_DEAD();
+                ERROR_IF(sum_o == NULL);
+                res = PyStackRef_FromPyObjectSteal(sum_o);
+            }
+            else {
+                int64_t left_i = PyStackRef_AsInt64(left);
+                int64_t right_i = PyStackRef_AsInt64(right);
+                int64_t sum;
+                int overflow = __builtin_add_overflow(left_i, right_i, &sum);
+                _PyStackRef tagged_res = PyStackRef_NULL;
+                int fits = 0;
+                if (!overflow) {
+                    fits = PyStackRef_TryTagInt64(sum, &tagged_res);
+                }
+                if (fits) {
+                    INPUTS_DEAD();
+                    res = tagged_res;
+                }
+                else {
+                    /* Overflow or outside tagged-int62 range: boxed Python add. */
+                    PyObject *left_o = PyLong_FromLongLong(left_i);
+                    PyObject *right_o = PyLong_FromLongLong(right_i);
+                    PyObject *sum_o = (left_o != NULL && right_o != NULL)
+                        ? PyNumber_Add(left_o, right_o) : NULL;
+                    Py_XDECREF(left_o);
+                    Py_XDECREF(right_o);
+                    INPUTS_DEAD();
+                    ERROR_IF(sum_o == NULL);
+                    res = PyStackRef_FromPyObjectSteal(sum_o);
+                }
+            }
         }
 
         pure inst(BOX_INT, (value -- res)) {
-            int64_t value_i = _PyStackRef_AsInt64(value);
-            PyObject *res_o = PyLong_FromLongLong(value_i);
-            if (res_o == NULL) {
+            if (PyStackRef_IsTaggedInt(value)) {
+                int64_t value_i = PyStackRef_AsInt64(value);
+                PyObject *res_o = PyLong_FromLongLong(value_i);
+                if (res_o == NULL) {
+                    INPUTS_DEAD();
+                    ERROR_IF(true);
+                }
+                res = PyStackRef_FromPyObjectSteal(res_o);
                 INPUTS_DEAD();
-                ERROR_IF(true);
             }
-            INPUTS_DEAD();
-            res = PyStackRef_FromPyObjectSteal(res_o);
+            else {
+                /* Already boxed (a promoted raw local): the reference stays
+                   in place and ownership is unchanged. */
+                res = value;
+                INPUTS_DEAD();
+            }
         }
 
         inst(BUILD_STRING, (pieces[oparg] -- str)) {
@@ -6734,17 +6788,42 @@ dummy_func(
 #endif
         }
 
-        pure inst(UNBOX_INT, (value -- res)) {
-            PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
-            if (!PyLong_Check(value_o)) {
-                _PyErr_Format(tstate, PyExc_TypeError,
-                              "expected int, got %.100s",
-                              Py_TYPE(value_o)->tp_name);
+        inst(UNBOX_INT, (value -- res)) {
+            if (PyStackRef_IsTaggedInt(value)) {
+                res = value;
                 INPUTS_DEAD();
-                ERROR_IF(true);
             }
-            INPUTS_DEAD();
-            res = _PyStackRef_FromInt64(PyLong_AsLongLong(value_o));
+            else {
+                PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
+                if (!PyLong_Check(value_o)) {
+                    _PyErr_Format(tstate, PyExc_TypeError,
+                                  "expected int, got %.100s",
+                                  Py_TYPE(value_o)->tp_name);
+                    PyStackRef_XCLOSE(value);
+                    INPUTS_DEAD();
+                    ERROR_IF(true);
+                }
+                int64_t iv = PyLong_AsLongLong(value_o);
+                if (PyErr_Occurred()) {
+                    /* Out of int64 range: keep boxed (promote). */
+                    PyErr_Clear();
+                    res = PyStackRef_DUP(value);
+                }
+                else {
+                    _PyStackRef tagged_res = PyStackRef_NULL;
+                    int fits = PyStackRef_TryTagInt64(iv, &tagged_res);
+                    if (fits) {
+                        res = tagged_res;
+                    }
+                    else {
+                        /* Out of tagged-int62 range: keep boxed (promote). */
+                        res = PyStackRef_DUP(value);
+                    }
+                }
+                /* Close the input ref: the slot is being overwritten. */
+                PyStackRef_XCLOSE(value);
+                INPUTS_DEAD();
+            }
         }
 
         label(stop_tracing) {

@@ -1262,8 +1262,12 @@
                 SET_CURRENT_CACHED_VALUES(0);
                 JUMP_TO_ERROR();
             }
-            assert(PyStackRef_IsTaggedInt(ref));
-            value = ref;
+            if (PyStackRef_IsTaggedInt(ref)) {
+                value = ref;
+            }
+            else {
+                value = PyStackRef_DUP(ref);
+            }
             _tos_cache0 = value;
             SET_CURRENT_CACHED_VALUES(1);
             ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
@@ -1291,8 +1295,12 @@
                 SET_CURRENT_CACHED_VALUES(0);
                 JUMP_TO_ERROR();
             }
-            assert(PyStackRef_IsTaggedInt(ref));
-            value = ref;
+            if (PyStackRef_IsTaggedInt(ref)) {
+                value = ref;
+            }
+            else {
+                value = PyStackRef_DUP(ref);
+            }
             _tos_cache1 = value;
             _tos_cache0 = _stack_item_0;
             SET_CURRENT_CACHED_VALUES(2);
@@ -1323,8 +1331,12 @@
                 SET_CURRENT_CACHED_VALUES(0);
                 JUMP_TO_ERROR();
             }
-            assert(PyStackRef_IsTaggedInt(ref));
-            value = ref;
+            if (PyStackRef_IsTaggedInt(ref)) {
+                value = ref;
+            }
+            else {
+                value = PyStackRef_DUP(ref);
+            }
             _tos_cache2 = value;
             _tos_cache1 = _stack_item_1;
             _tos_cache0 = _stack_item_0;
@@ -10169,21 +10181,6 @@
             break;
         }
 
-        case _STORE_FAST_RAW_r00: {
-            CHECK_CURRENT_CACHED_VALUES(0);
-            ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
-            _PyStackRef value;
-            oparg = CURRENT_OPARG();
-            value = stack_pointer[-1];
-            assert(PyStackRef_IsTaggedInt(value));
-            GETLOCAL(oparg) = value;
-            SET_CURRENT_CACHED_VALUES(0);
-            stack_pointer += -1;
-            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
-            ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
-            break;
-        }
-
         case _STORE_FAST_RAW_r10: {
             CHECK_CURRENT_CACHED_VALUES(1);
             ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
@@ -10191,43 +10188,21 @@
             _PyStackRef _stack_item_0 = _tos_cache0;
             oparg = CURRENT_OPARG();
             value = _stack_item_0;
-            assert(PyStackRef_IsTaggedInt(value));
+            _PyStackRef old = GETLOCAL(oparg);
+            stack_pointer[0] = value;
+            stack_pointer += 1;
+            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+            _PyFrame_SetStackPointer(frame, stack_pointer);
+            _PyFrame_StackPointerValidate(frame);
+            PyStackRef_XCLOSE(old);
+            _PyFrame_StackPointerInvalidate(frame);
             GETLOCAL(oparg) = value;
+            _tos_cache0 = PyStackRef_ZERO_BITS;
+            _tos_cache1 = PyStackRef_ZERO_BITS;
+            _tos_cache2 = PyStackRef_ZERO_BITS;
             SET_CURRENT_CACHED_VALUES(0);
-            ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
-            break;
-        }
-
-        case _STORE_FAST_RAW_r21: {
-            CHECK_CURRENT_CACHED_VALUES(2);
-            ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
-            _PyStackRef value;
-            _PyStackRef _stack_item_0 = _tos_cache0;
-            _PyStackRef _stack_item_1 = _tos_cache1;
-            oparg = CURRENT_OPARG();
-            value = _stack_item_1;
-            assert(PyStackRef_IsTaggedInt(value));
-            GETLOCAL(oparg) = value;
-            _tos_cache0 = _stack_item_0;
-            SET_CURRENT_CACHED_VALUES(1);
-            ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
-            break;
-        }
-
-        case _STORE_FAST_RAW_r32: {
-            CHECK_CURRENT_CACHED_VALUES(3);
-            ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
-            _PyStackRef value;
-            _PyStackRef _stack_item_0 = _tos_cache0;
-            _PyStackRef _stack_item_1 = _tos_cache1;
-            _PyStackRef _stack_item_2 = _tos_cache2;
-            oparg = CURRENT_OPARG();
-            value = _stack_item_2;
-            assert(PyStackRef_IsTaggedInt(value));
-            GETLOCAL(oparg) = value;
-            _tos_cache1 = _stack_item_1;
-            _tos_cache0 = _stack_item_0;
-            SET_CURRENT_CACHED_VALUES(2);
+            stack_pointer += -1;
+            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
             ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
             break;
         }
@@ -11044,29 +11019,111 @@
             _PyStackRef _stack_item_1 = _tos_cache1;
             right = _stack_item_1;
             left = _stack_item_0;
-            stack_pointer[0] = left;
-            stack_pointer[1] = right;
-            stack_pointer += 2;
-            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
-            _PyFrame_SetStackPointer(frame, stack_pointer);
-            _PyFrame_StackPointerValidate(frame);
-            int64_t left_i = _PyStackRef_AsInt64(left);
-            _PyFrame_StackPointerInvalidate(frame);
-            assert(stack_pointer == _PyFrame_GetStackPointer(frame));
-            _PyFrame_StackPointerValidate(frame);
-            int64_t right_i = _PyStackRef_AsInt64(right);
-            _PyFrame_StackPointerInvalidate(frame);
-            int64_t res_i = left_i + right_i;
-            assert(stack_pointer == _PyFrame_GetStackPointer(frame));
-            _PyFrame_StackPointerValidate(frame);
-            res = _PyStackRef_FromInt64(res_i);
-            _PyFrame_StackPointerInvalidate(frame);
+            if (!PyStackRef_IsTaggedInt(left) || !PyStackRef_IsTaggedInt(right)) {
+                stack_pointer[0] = left;
+                stack_pointer[1] = right;
+                stack_pointer += 2;
+                ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+                _PyFrame_SetStackPointer(frame, stack_pointer);
+                _PyFrame_StackPointerValidate(frame);
+                PyObject *right_o = PyStackRef_IsTaggedInt(right)
+                ? PyLong_FromLongLong(PyStackRef_AsInt64(right))
+            : PyStackRef_AsPyObjectSteal(right);
+                _PyFrame_StackPointerInvalidate(frame);
+                stack_pointer += -1;
+                ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+                _PyFrame_SetStackPointer(frame, stack_pointer);
+                _PyFrame_StackPointerValidate(frame);
+                PyObject *left_o = PyStackRef_IsTaggedInt(left)
+                ? PyLong_FromLongLong(PyStackRef_AsInt64(left))
+            : PyStackRef_AsPyObjectSteal(left);
+                _PyFrame_StackPointerInvalidate(frame);
+                stack_pointer += -1;
+                ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+                _PyFrame_SetStackPointer(frame, stack_pointer);
+                _PyFrame_StackPointerValidate(frame);
+                PyObject *sum_o = (left_o != NULL && right_o != NULL)
+                ? PyNumber_Add(left_o, right_o) : NULL;
+                _PyFrame_StackPointerInvalidate(frame);
+                assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                _PyFrame_StackPointerValidate(frame);
+                Py_XDECREF(left_o);
+                _PyFrame_StackPointerInvalidate(frame);
+                assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                _PyFrame_StackPointerValidate(frame);
+                Py_XDECREF(right_o);
+                _PyFrame_StackPointerInvalidate(frame);
+                if (sum_o == NULL) {
+                    SET_CURRENT_CACHED_VALUES(0);
+                    JUMP_TO_ERROR();
+                }
+                res = PyStackRef_FromPyObjectSteal(sum_o);
+            }
+            else {
+                stack_pointer[0] = left;
+                stack_pointer[1] = right;
+                stack_pointer += 2;
+                ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+                _PyFrame_SetStackPointer(frame, stack_pointer);
+                _PyFrame_StackPointerValidate(frame);
+                int64_t left_i = PyStackRef_AsInt64(left);
+                _PyFrame_StackPointerInvalidate(frame);
+                assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                _PyFrame_StackPointerValidate(frame);
+                int64_t right_i = PyStackRef_AsInt64(right);
+                _PyFrame_StackPointerInvalidate(frame);
+                int64_t sum;
+                assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                _PyFrame_StackPointerValidate(frame);
+                int overflow = __builtin_add_overflow(left_i, right_i, &sum);
+                _PyFrame_StackPointerInvalidate(frame);
+                _PyStackRef tagged_res = PyStackRef_NULL;
+                int fits = 0;
+                if (!overflow) {
+                    assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                    _PyFrame_StackPointerValidate(frame);
+                    fits = PyStackRef_TryTagInt64(sum, &tagged_res);
+                    _PyFrame_StackPointerInvalidate(frame);
+                }
+                if (fits) {
+                    res = tagged_res;
+                }
+                else {
+                    assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                    _PyFrame_StackPointerValidate(frame);
+                    PyObject *left_o = PyLong_FromLongLong(left_i);
+                    _PyFrame_StackPointerInvalidate(frame);
+                    assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                    _PyFrame_StackPointerValidate(frame);
+                    PyObject *right_o = PyLong_FromLongLong(right_i);
+                    _PyFrame_StackPointerInvalidate(frame);
+                    assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                    _PyFrame_StackPointerValidate(frame);
+                    PyObject *sum_o = (left_o != NULL && right_o != NULL)
+                    ? PyNumber_Add(left_o, right_o) : NULL;
+                    _PyFrame_StackPointerInvalidate(frame);
+                    assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                    _PyFrame_StackPointerValidate(frame);
+                    Py_XDECREF(left_o);
+                    _PyFrame_StackPointerInvalidate(frame);
+                    assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                    _PyFrame_StackPointerValidate(frame);
+                    Py_XDECREF(right_o);
+                    _PyFrame_StackPointerInvalidate(frame);
+                    if (sum_o == NULL) {
+                        stack_pointer += -2;
+                        ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+                        SET_CURRENT_CACHED_VALUES(0);
+                        JUMP_TO_ERROR();
+                    }
+                    res = PyStackRef_FromPyObjectSteal(sum_o);
+                }
+                stack_pointer += -2;
+            }
             _tos_cache0 = res;
             _tos_cache1 = PyStackRef_ZERO_BITS;
             _tos_cache2 = PyStackRef_ZERO_BITS;
             SET_CURRENT_CACHED_VALUES(1);
-            stack_pointer += -2;
-            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
             ASSERT_WITHIN_STACK_BOUNDS_IGNORING_CACHE(__FILE__, __LINE__);
             break;
         }
@@ -11078,24 +11135,30 @@
             _PyStackRef res;
             _PyStackRef _stack_item_0 = _tos_cache0;
             value = _stack_item_0;
-            stack_pointer[0] = value;
-            stack_pointer += 1;
-            ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
-            _PyFrame_SetStackPointer(frame, stack_pointer);
-            _PyFrame_StackPointerValidate(frame);
-            int64_t value_i = _PyStackRef_AsInt64(value);
-            _PyFrame_StackPointerInvalidate(frame);
-            assert(stack_pointer == _PyFrame_GetStackPointer(frame));
-            _PyFrame_StackPointerValidate(frame);
-            PyObject *res_o = PyLong_FromLongLong(value_i);
-            _PyFrame_StackPointerInvalidate(frame);
-            if (res_o == NULL) {
-                stack_pointer += -1;
+            if (PyStackRef_IsTaggedInt(value)) {
+                stack_pointer[0] = value;
+                stack_pointer += 1;
                 ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
-                SET_CURRENT_CACHED_VALUES(0);
-                JUMP_TO_ERROR();
+                _PyFrame_SetStackPointer(frame, stack_pointer);
+                _PyFrame_StackPointerValidate(frame);
+                int64_t value_i = PyStackRef_AsInt64(value);
+                _PyFrame_StackPointerInvalidate(frame);
+                assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                _PyFrame_StackPointerValidate(frame);
+                PyObject *res_o = PyLong_FromLongLong(value_i);
+                _PyFrame_StackPointerInvalidate(frame);
+                if (res_o == NULL) {
+                    stack_pointer += -1;
+                    ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+                    SET_CURRENT_CACHED_VALUES(0);
+                    JUMP_TO_ERROR();
+                }
+                res = PyStackRef_FromPyObjectSteal(res_o);
             }
-            res = PyStackRef_FromPyObjectSteal(res_o);
+            else {
+                res = value;
+                stack_pointer += 1;
+            }
             _tos_cache0 = res;
             _tos_cache1 = PyStackRef_ZERO_BITS;
             _tos_cache2 = PyStackRef_ZERO_BITS;
@@ -25572,26 +25635,64 @@
             _PyStackRef res;
             _PyStackRef _stack_item_0 = _tos_cache0;
             value = _stack_item_0;
-            PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
-            if (!PyLong_Check(value_o)) {
+            if (PyStackRef_IsTaggedInt(value)) {
+                res = value;
+            }
+            else {
+                PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
+                if (!PyLong_Check(value_o)) {
+                    stack_pointer[0] = value;
+                    stack_pointer += 1;
+                    ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+                    _PyFrame_SetStackPointer(frame, stack_pointer);
+                    _PyFrame_StackPointerValidate(frame);
+                    _PyErr_Format(tstate, PyExc_TypeError,
+                                  "expected int, got %.100s",
+                                  Py_TYPE(value_o)->tp_name);
+                    _PyFrame_StackPointerInvalidate(frame);
+                    stack_pointer += -1;
+                    ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
+                    _PyFrame_SetStackPointer(frame, stack_pointer);
+                    _PyFrame_StackPointerValidate(frame);
+                    PyStackRef_XCLOSE(value);
+                    _PyFrame_StackPointerInvalidate(frame);
+                    SET_CURRENT_CACHED_VALUES(0);
+                    JUMP_TO_ERROR();
+                }
                 stack_pointer[0] = value;
                 stack_pointer += 1;
                 ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
                 _PyFrame_SetStackPointer(frame, stack_pointer);
                 _PyFrame_StackPointerValidate(frame);
-                _PyErr_Format(tstate, PyExc_TypeError,
-                              "expected int, got %.100s",
-                              Py_TYPE(value_o)->tp_name);
+                int64_t iv = PyLong_AsLongLong(value_o);
+                _PyFrame_StackPointerInvalidate(frame);
+                if (PyErr_Occurred()) {
+                    assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                    _PyFrame_StackPointerValidate(frame);
+                    PyErr_Clear();
+                    _PyFrame_StackPointerInvalidate(frame);
+                    res = PyStackRef_DUP(value);
+                }
+                else {
+                    _PyStackRef tagged_res = PyStackRef_NULL;
+                    assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                    _PyFrame_StackPointerValidate(frame);
+                    int fits = PyStackRef_TryTagInt64(iv, &tagged_res);
+                    _PyFrame_StackPointerInvalidate(frame);
+                    if (fits) {
+                        res = tagged_res;
+                    }
+                    else {
+                        res = PyStackRef_DUP(value);
+                    }
+                }
+                stack_pointer[-1] = res;
+                assert(stack_pointer == _PyFrame_GetStackPointer(frame));
+                _PyFrame_StackPointerValidate(frame);
+                PyStackRef_XCLOSE(value);
                 _PyFrame_StackPointerInvalidate(frame);
                 stack_pointer += -1;
-                ASSERT_WITHIN_STACK_BOUNDS(__FILE__, __LINE__);
-                SET_CURRENT_CACHED_VALUES(0);
-                JUMP_TO_ERROR();
             }
-            _PyFrame_SetStackPointer(frame, stack_pointer);
-            _PyFrame_StackPointerValidate(frame);
-            res = _PyStackRef_FromInt64(PyLong_AsLongLong(value_o));
-            _PyFrame_StackPointerInvalidate(frame);
             _tos_cache0 = res;
             _tos_cache1 = PyStackRef_ZERO_BITS;
             _tos_cache2 = PyStackRef_ZERO_BITS;

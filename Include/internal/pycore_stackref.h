@@ -375,22 +375,6 @@ extern intptr_t PyStackRef_UntagInt(_PyStackRef ref);
 
 extern _PyStackRef PyStackRef_TagInt(intptr_t i);
 
-/* Raw int64 support for raw int64 locals */
-static inline _PyStackRef
-_PyStackRef_FromInt64(int64_t i)
-{
-    return PyStackRef_TagInt((intptr_t)i);
-}
-#define PyStackRef_FromInt64(i) _PyStackRef_FromInt64(i)
-
-static inline int64_t
-_PyStackRef_AsInt64(_PyStackRef ref)
-{
-    assert(PyStackRef_IsTaggedInt(ref));
-    return (int64_t)PyStackRef_UntagInt(ref);
-}
-#define PyStackRef_AsInt64(ref) _PyStackRef_AsInt64(ref)
-
 /* Increments a tagged int, but does not check for overflow */
 extern _PyStackRef PyStackRef_IncrementTaggedIntNoOverflow(_PyStackRef ref);
 
@@ -766,12 +750,32 @@ _PyStackRef_FromInt64(int64_t i)
 {
     return PyStackRef_TagInt((intptr_t)i);
 }
+#define PyStackRef_FromInt64(i) _PyStackRef_FromInt64(i)
 static inline int64_t
 _PyStackRef_AsInt64(_PyStackRef ref)
 {
     assert(PyStackRef_IsTaggedInt(ref));
     return (int64_t)PyStackRef_UntagInt(ref);
 }
+#define PyStackRef_AsInt64(ref) _PyStackRef_AsInt64(ref)
+
+/* Attempt to tag an int64 value as a raw int64 stack reference.
+   Returns 1 and stores the tagged ref in *out on success; returns 0 if
+   the value is outside the tagged-int64 range (caller falls back to
+   boxed storage). */
+static inline int
+_PyStackRef_TryTagInt64(int64_t i, _PyStackRef *out)
+{
+    intptr_t val = (intptr_t)i;
+    if (Py_ARITHMETIC_RIGHT_SHIFT(intptr_t,
+                                  (intptr_t)(((uintptr_t)val) << Py_TAGGED_SHIFT),
+                                  Py_TAGGED_SHIFT) != val) {
+        return 0;
+    }
+    *out = _PyStackRef_FromInt64(i);
+    return 1;
+}
+#define PyStackRef_TryTagInt64(i, out) _PyStackRef_TryTagInt64(i, out)
 
 
 static inline PyTypeObject *
