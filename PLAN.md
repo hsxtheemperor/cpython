@@ -32,14 +32,15 @@
 | `LOAD_FAST_RAW` | 93 | Load a raw (tagged) local |
 | `STORE_FAST_RAW` | 118 | Store to a raw (tagged) local |
 | `LOAD_CONST_RAW` | 85 | Load a raw int64 constant |
-| `CHECK_INT` | — | Runtime type check for `int`-annotated locals |
-| `CHECK_FLOAT` | — | Runtime type check for `float`-annotated locals |
-| `CHECK_STR` | — | Runtime type check for `str`-annotated locals |
-| `CHECK_BOOL` | — | Runtime type check for `bool`-annotated locals |
+| `CHECK_INT` | 11 | Runtime type check for `int`-annotated locals |
+| `CHECK_FLOAT` | 10 | Runtime type check for `float`-annotated locals |
+| `CHECK_STR` | 12 | Runtime type check for `str`-annotated locals |
+| `CHECK_BOOL` | 7 | Runtime type check for `bool`-annotated locals |
 
 ## Build Directories
 
-- `build/` — Debug build (`--with-pydebug`) at repo root
+- `build/` — Build artifact directory (debug build artifacts)
+- Debug build (`--with-pydebug`) at repo root (`./python`)
 - `build-release/` — Release build (`--enable-optimizations --with-lto`)
 
 ## Verification

@@ -130,7 +130,7 @@ Other language changes
   to boxed arithmetic on overflow or when either operand is not a tagged int.
   The ``UNBOX_INT``, ``BOX_INT``, ``LOAD_FAST_RAW`` and ``STORE_FAST_RAW``
   opcodes support raw-or-promote storage for typed locals.
-  (Contributed by Harshit Saha and Claude Code in :gh:`0`.)
+  (Contributed by Harshit Saha and Claude Code.)
 
 * The :func:`iter` function now accepts the *stop_exception* parameter.
   The created iterator stops when the callable raises the specified exception.
@@ -1285,7 +1285,7 @@ CPython bytecode changes
   raw int64 storage for int-annotated function locals.  :opcode:`!ADD_I64`
   performs tagged-int62 addition with graceful fallback to boxed arithmetic
   on overflow or non-int operands.
-  (Contributed by Harshit Saha and Claude Code in :gh:`0`.)
+  (Contributed by Harshit Saha and Claude Code.)
 
 
 Removed
