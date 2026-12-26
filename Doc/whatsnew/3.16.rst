@@ -1280,6 +1280,13 @@ CPython bytecode changes
   is now compiled as :opcode:`PUSH_NULL`, :opcode:`STORE_DEREF`.
   (Contributed by Aleksandr Tseluyko in :gh:`145858`.)
 
+* Added the :opcode:`!ADD_I64`, :opcode:`!UNBOX_INT`, :opcode:`!BOX_INT`,
+  :opcode:`!LOAD_FAST_RAW` and :opcode:`!STORE_FAST_RAW` opcodes to support
+  raw int64 storage for int-annotated function locals.  :opcode:`!ADD_I64`
+  performs tagged-int62 addition with graceful fallback to boxed arithmetic
+  on overflow or non-int operands.
+  (Contributed by Harshit Saha and Claude Code in :gh:`0`.)
+
 
 Removed
 ========
