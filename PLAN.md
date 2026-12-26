@@ -54,5 +54,5 @@
 
 ## Branch State
 
-- Branch `phase-6-raw-or-promote` at `47b3f5388d`, pushed to origin (`git@github.com:hsxtheemperor/cpython`)
-- Working tree has zero pending content changes; ready for review.
+- Branch `phase-6-raw-or-promote` at `51699ce030`, pushed to origin (`git@github.com:hsxtheemperor/cpython`)
+- Working tree has zero pending content changes (~813 mode-only permission changes left uncommitted); ready for review.
