@@ -20,7 +20,7 @@
 | 6 | Complete | `ea52a55444` | Raw-or-promote semantics for raw int64 locals |
 | 7 | Complete | `8c2a26f7f7`, `c31dc5c05a` | Finalize: whatsnew + bytecode changes docs |
 
-**All 11 commits are on branch `phase-6-raw-or-promote`, pushed to origin.**
+**All 12 commits are on branch `phase-6-raw-or-promote`, pushed to origin.**
 
 ## New Opcodes
 
