@@ -124,6 +124,14 @@ Improved error messages
 Other language changes
 ======================
 
+* Function-local variables annotated with :class:`int` can now use raw int64
+  storage, avoiding Python object boxing for arithmetic on those locals.  Raw
+  int64 arithmetic uses the new ``ADD_I64`` opcode, which degrades gracefully
+  to boxed arithmetic on overflow or when either operand is not a tagged int.
+  The ``UNBOX_INT``, ``BOX_INT``, ``LOAD_FAST_RAW`` and ``STORE_FAST_RAW``
+  opcodes support raw-or-promote storage for typed locals.
+  (Contributed by Harshit Saha and Claude Code.)
+
 * The :func:`iter` function now accepts the *stop_exception* parameter.
   The created iterator stops when the callable raises the specified exception.
   The second parameter is now named *stop_value* and can be passed by keyword.
@@ -1271,6 +1279,13 @@ CPython bytecode changes
 * Removed the :opcode:`!DELETE_DEREF` opcode. Deletion of closure variables
   is now compiled as :opcode:`PUSH_NULL`, :opcode:`STORE_DEREF`.
   (Contributed by Aleksandr Tseluyko in :gh:`145858`.)
+
+* Added the :opcode:`!ADD_I64`, :opcode:`!UNBOX_INT`, :opcode:`!BOX_INT`,
+  :opcode:`!LOAD_FAST_RAW` and :opcode:`!STORE_FAST_RAW` opcodes to support
+  raw int64 storage for int-annotated function locals.  :opcode:`!ADD_I64`
+  performs tagged-int62 addition with graceful fallback to boxed arithmetic
+  on overflow or non-int operands.
+  (Contributed by Harshit Saha and Claude Code.)
 
 
 Removed

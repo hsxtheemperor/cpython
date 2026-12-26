@@ -439,6 +439,137 @@ class GrammarTests(unittest.TestCase):
         exec('x: Tuple[int, ...] = a,*b,c', ns)
         self.assertEqual(ns['x'], (1, 2, 3, 4, 5))
 
+    def test_raw_int64_locals(self):
+        # Raw int64 locals: int-annotated function locals use raw int64 storage.
+        # Arithmetic on raw ints uses ADD_I64 directly without boxing.
+        def basic():
+            x: int = 100
+            y: int = 200
+            z: int = x + y
+            return z
+        self.assertEqual(basic(), 300)
+        self.assertIsInstance(basic(), int)
+
+        # Return a raw local directly
+        def return_raw():
+            x: int = 42
+            return x
+        self.assertEqual(return_raw(), 42)
+
+        # Subtraction and multiplication
+        def arith():
+            a: int = 10
+            b: int = 3
+            return a - b, a * b, a + b
+        self.assertEqual(arith(), (7, 30, 13))
+
+        # Uninitialized raw local raises UnboundLocalError
+        def uninit():
+            x: int
+            try:
+                x + 1
+            except UnboundLocalError:
+                return 'unbound'
+            return 'no error'
+        self.assertEqual(uninit(), 'unbound')
+
+        # Type check for int-annotated locals (non-raw, boxed)
+        def typecheck():
+            x: int = 'hello'
+            return x
+        with self.assertRaises(TypeError):
+            typecheck()
+
+        # Print of raw int (boxing on output)
+        output = []
+        def print_raw():
+            x: int = 99
+            output.append(x)
+        print_raw()
+        self.assertEqual(output, [99])
+
+        # Yield with int annotation uses regular (boxed) storage
+        def gen_with_raw():
+            x: int = yield 1
+            return x
+        g = gen_with_raw()
+        self.assertEqual(next(g), 1)
+        with self.assertRaises(StopIteration) as cm:
+            g.send(5)
+        self.assertEqual(cm.exception.value, 5)
+
+        # Non-simple annotation target is not a local binding
+        def f2bad():
+            (no_such_global): int
+            print(no_such_global)
+        with self.assertRaises(NameError):
+            f2bad()
+
+        # Simple annotation-only local is still local (UnboundLocalError)
+        def fbad():
+            x: int
+            print(x)
+        with self.assertRaises(UnboundLocalError):
+            fbad()
+
+        # Chained additions
+        def chained():
+            a: int = 10
+            b: int = 20
+            c: int = a + b
+            d: int = a + b + c
+            return d
+        self.assertEqual(chained(), 60)
+
+    def test_strict_mode_checks(self):
+        # Strict mode: typed function locals enforce their annotation type at
+        # runtime via CHECK_INT/CHECK_FLOAT/CHECK_STR/CHECK_BOOL opcodes.
+        # Valid assignments pass through unchanged.
+        def ok_int():
+            x: int = 42
+            return x
+        self.assertEqual(ok_int(), 42)
+
+        def ok_float():
+            x: float = 1.5
+            return x
+        self.assertEqual(ok_float(), 1.5)
+
+        def ok_str():
+            x: str = "hello"
+            return x
+        self.assertEqual(ok_str(), "hello")
+
+        def ok_bool():
+            x: bool = True
+            return x
+        self.assertEqual(ok_bool(), True)
+
+        # Type mismatches raise TypeError.
+        def bad_int():
+            x: int = "not an int"
+            return x
+        with self.assertRaises(TypeError):
+            bad_int()
+
+        def bad_float():
+            x: float = "not a float"
+            return x
+        with self.assertRaises(TypeError):
+            bad_float()
+
+        def bad_str():
+            x: str = 42
+            return x
+        with self.assertRaises(TypeError):
+            bad_str()
+
+        def bad_bool():
+            x: bool = 1
+            return x
+        with self.assertRaises(TypeError):
+            bad_bool()
+
     def test_funcdef(self):
         ### [decorators] 'def' NAME parameters ['->' test] ':' suite
         ### decorator: '@' namedexpr_test NEWLINE

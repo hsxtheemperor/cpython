@@ -83,6 +83,7 @@ struct _PyCompiler;
 
 typedef enum {
     COMPILE_OP_FAST,
+    COMPILE_OP_FAST_RAW,
     COMPILE_OP_GLOBAL,
     COMPILE_OP_DEREF,
     COMPILE_OP_NAME,

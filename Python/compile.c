@@ -23,6 +23,7 @@
 #include "pycore_runtime.h"       // _Py_ID()
 #include "pycore_setobject.h"     // _PySet_NextEntry()
 #include "pycore_stats.h"
+#include "pycore_symtable.h"
 #include "pycore_tuple.h"         // _PyTuple_FromPair
 #include "pycore_unicodeobject.h" // _PyUnicode_EqualToASCIIString()
 
@@ -1141,7 +1142,26 @@ _PyCompile_ResolveNameop(compiler *c, PyObject *mangled,
         /* Inlined comprehensions isolate their locals as FAST, even when
          * nested in class or module scope. */
         if (_PyST_IsFunctionLike(ste) || ste->ste_type == InlinedComprehensionBlock) {
-            *optype = COMPILE_OP_FAST;
+            /* Check if this local is marked as raw int64 */
+            PyObject *flags_obj = PyDict_GetItemWithError(ste->ste_symbols, mangled);
+            if (flags_obj == NULL) {
+                if (PyErr_Occurred()) {
+                    return ERROR;
+                }
+                *optype = COMPILE_OP_FAST;
+            }
+            else {
+                long flags = PyLong_AsLong(flags_obj);
+                if (flags == -1 && PyErr_Occurred()) {
+                    return ERROR;
+                }
+                if (flags & DEF_RAW) {
+                    *optype = COMPILE_OP_FAST_RAW;
+                }
+                else {
+                    *optype = COMPILE_OP_FAST;
+                }
+            }
         }
         break;
     case GLOBAL_IMPLICIT: {

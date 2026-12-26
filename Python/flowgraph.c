@@ -2656,6 +2656,42 @@ optimize_basic_block(PyObject *const_cache, basicblock *bb, PyObject *consts,
                 break;
             case BINARY_OP:
                 RETURN_IF_ERROR(fold_const_binop(bb, i, consts, const_cache, consts_index));
+                /* Optimize raw int addition: LOAD_FAST_RAW BOX_INT LOAD_FAST_RAW BOX_INT BINARY_OP(+) -> LOAD_FAST_RAW LOAD_FAST_RAW ADD_I64 BOX_INT */
+                if (oparg == NB_ADD && i >= 4) {
+                    cfg_instr *inst1 = &bb->b_instr[i - 4];
+                    cfg_instr *inst2 = &bb->b_instr[i - 3];
+                    cfg_instr *inst3 = &bb->b_instr[i - 2];
+                    cfg_instr *inst4 = &bb->b_instr[i - 1];
+                    if (inst1->i_opcode == LOAD_FAST_RAW &&
+                        inst2->i_opcode == BOX_INT &&
+                        inst3->i_opcode == LOAD_FAST_RAW &&
+                        inst4->i_opcode == BOX_INT) {
+                        /* Replace the first LOAD_FAST_RAW with itself (no change) */
+                        /* Replace BOX_INT with LOAD_FAST_RAW (the second operand) */
+                        INSTR_SET_OP1(inst2, LOAD_FAST_RAW, inst3->i_oparg);
+                        /* Replace the second LOAD_FAST_RAW with ADD_I64 */
+                        INSTR_SET_OP0(inst3, ADD_I64);
+                        /* Replace the second BOX_INT with BOX_INT */
+                        INSTR_SET_OP0(inst4, BOX_INT);
+                        /* Replace BINARY_OP with NOP */
+                        INSTR_SET_OP0(inst, NOP);
+                        /* The following instruction after BINARY_OP:
+                           - If it's UNBOX_INT followed by STORE_FAST_RAW: remove BOX_INT and UNBOX_INT */
+                        if (i + 1 < bb->b_iused && i + 2 < bb->b_iused) {
+                            cfg_instr *next = &bb->b_instr[i + 1];
+                            cfg_instr *next2 = &bb->b_instr[i + 2];
+                            if (next->i_opcode == UNBOX_INT && next2->i_opcode == STORE_FAST_RAW) {
+                                /* Remove BOX_INT and UNBOX_INT, keep STORE_FAST_RAW */
+                                /* But we need to check if the ADD_I64 result is stored raw */
+                                INSTR_SET_OP0(inst4, NOP);  /* Remove BOX_INT */
+                                INSTR_SET_OP0(next, NOP);   /* Remove UNBOX_INT */
+                            }
+                            /* If it's RETURN_VALUE: keep BOX_INT */
+                        }
+                        i -= 4;  /* Re-check from the first LOAD_FAST_RAW */
+                        continue;
+                    }
+                }
                 break;
         }
     }
