@@ -20,7 +20,7 @@
 | 6 | Complete | `ea52a55444` | Raw-or-promote semantics for raw int64 locals |
 | 7 | Complete | `8c2a26f7f7`, `c31dc5c05a` | Finalize: whatsnew + bytecode changes docs |
 
-**All 12 commits are on branch `phase-6-raw-or-promote`, pushed to origin.**
+**All 14 commits are on branch `phase-6-raw-or-promote`, pushed to origin.**
 
 ## New Opcodes
 
@@ -54,5 +54,5 @@
 
 ## Branch State
 
-- Branch `phase-6-raw-or-promote` at `05d87ad9b7`, pushed to origin (`git@github.com:hsxtheemperor/cpython`)
+- Branch `phase-6-raw-or-promote` at `47b3f5388d`, pushed to origin (`git@github.com:hsxtheemperor/cpython`)
 - Working tree has zero pending content changes; ready for review.
